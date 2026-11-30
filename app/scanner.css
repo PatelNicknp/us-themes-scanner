@@ -18,6 +18,9 @@
 
 * { box-sizing: border-box; }
 
+/* The Next.js dev badge sits on top of the page. It stays off. */
+nextjs-portal { display: none !important; }
+
 html, body {
   margin: 0;
   padding: 0;
@@ -140,6 +143,13 @@ h2 {
 
 .health-word.tone-mixed { color: #c47a1a; }
 .health-word.tone-weak { color: var(--red); }
+
+.period {
+  font-size: 0.62em;
+  font-weight: 650;
+  letter-spacing: 0;
+  color: var(--muted);
+}
 
 .kicker { font-size: 0.84rem; color: var(--muted); margin-bottom: 2px; }
 
@@ -397,10 +407,26 @@ th.num, td.num { text-align: right; }
 
 .explain p { max-width: 760px; }
 
+.words { margin: 2px 0 12px; }
+.words summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  color: #1d4f86;
+  font-size: 0.92rem;
+  font-weight: 650;
+  list-style: none;
+}
+.words summary::-webkit-details-marker { display: none; }
+.words summary::before { content: "›"; font-size: 1.05em; line-height: 1; }
+.words[open] summary::before { content: "⌄"; }
+.words p { margin: 10px 0 0; }
+
 .legend {
   display: flex;
-  flex-wrap: wrap;
-  gap: 14px 18px;
+  flex-wrap: nowrap;
+  gap: 10px 16px;
   color: var(--muted);
   font-size: 0.84rem;
   margin: 4px 0 14px;
@@ -502,7 +528,18 @@ th.num, td.num { text-align: right; }
   .table-wrap { display: none; }
   .phone-rows { display: block; }
   .theme-title { font-size: 1.6rem; }
-  .health-main { flex-direction: column; align-items: flex-start; }
+  .health {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .health-breadth { grid-column: 1 / -1; }
+  .health-card { padding: 12px; }
+  .health-main { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .health-status { display: flex; align-items: baseline; gap: 6px; }
+  .health-word { font-size: 0.95rem; }
+  .health .big { font-size: 1.28rem; }
+  .legend { gap: 8px 12px; font-size: 0.8rem; }
 }
 
 @media (max-width: 420px) {

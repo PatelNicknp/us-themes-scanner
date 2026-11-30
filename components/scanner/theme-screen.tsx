@@ -53,27 +53,30 @@ export function ThemeScreen({
               Liquid, fast names: over $100M traded a day, average daily range (ADR) over 4%, and above the
               50-day line. ADR is how much the stock usually moves in a day.
             </p>
-            <p>
-              How it was found: Gapper means it is up before the open on volume. Top gainer is one of
-              yesterday&apos;s big winners. 1M leader is a leader over the past month.
-            </p>
-            {settings.pullbackBadge ? (
+            <details className="words">
+              <summary>What these words mean</summary>
               <p>
-                Near 9 EMA or Near 21 EMA means the price has pulled back to a recent average. Near AVWAP means
-                it is near the average price since the last peak. Extended means it has run far ahead of those
-                averages.
+                How it was found: Gapper means it is up before the open on volume. Top gainer is one of
+                yesterday&apos;s big winners. 1M leader is a leader over the past month.
               </p>
-            ) : null}
+              {settings.pullbackBadge ? (
+                <p>
+                  Near 9 EMA or Near 21 EMA means the price has pulled back to a recent average. Near AVWAP
+                  means it is near the average price since the last peak. Extended means it has run far ahead of
+                  those averages.
+                </p>
+              ) : null}
+            </details>
           </div>
           <div className="legend">
             <span>
-              <i className="swatch swatch-ema9" /> 9-day average
+              <i className="swatch swatch-ema9" /> 9-day
             </span>
             <span>
-              <i className="swatch swatch-ema21" /> 21-day average
+              <i className="swatch swatch-ema21" /> 21-day
             </span>
             <span>
-              <i className="swatch swatch-avwap" /> AVWAP when it applies
+              <i className="swatch swatch-avwap" /> AVWAP
             </span>
           </div>
           <div className="stack">

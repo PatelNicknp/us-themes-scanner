@@ -28,7 +28,9 @@ export function HomeScreen({
       <Header run={run} />
       <StaleBanner failed={showStale} error={status?.lastError} when={run.ranAtLabel} />
       {run.warnings.length ? <p className="note">{run.warnings.join(" ")}</p> : null}
-      {settings.marketHealth ? <HealthStrip health={run.health} /> : null}
+      {settings.marketHealth ? (
+        <HealthStrip health={run.health} sessionDate={run.sessionDate} ranAt={run.ranAt} />
+      ) : null}
 
       <section className="block">
         <h2>Themes this morning</h2>

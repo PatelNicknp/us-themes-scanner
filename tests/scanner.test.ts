@@ -3,7 +3,7 @@ import { parseNasdaqChart } from "../lib/nasdaq-chart";
 import { etDateKey } from "../lib/schedule";
 import { assignScans } from "../lib/assign";
 import { formatAdr, formatCompact, formatPct } from "../lib/format";
-import { healthLabel } from "../lib/health";
+import { healthLabel, movePeriodLabel } from "../lib/health";
 import {
   breadth,
   completedDailyBars,
@@ -352,6 +352,11 @@ describe("labels, settings, and the stock list", () => {
     expect(healthLabel(true, false, 55)).toBe("Mixed");
     expect(healthLabel(false, false, 70)).toBe("Weak");
     expect(healthLabel(true, true, 35)).toBe("Weak");
+  });
+
+  it("labels the one-day index move as today only on that session", () => {
+    expect(movePeriodLabel("2026-11-30", "2026-11-30T13:30:00Z")).toBe("today");
+    expect(movePeriodLabel("2026-11-27", "2026-11-30T06:24:00Z")).toBe("Nov 27");
   });
 
   it("formats prices the way the page shows them", () => {
