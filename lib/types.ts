@@ -1,0 +1,148 @@
+export type ScanKind = "gapper" | "gainer" | "leader";
+
+export type Trend = "hotter" | "steady" | "cooling";
+
+export type PullbackBadge = "near9" | "near21" | "nearAvwap" | "extended";
+
+export type OpenStatus = "holding" | "fading" | "mixed";
+
+export type HealthLabel = "Healthy" | "Mixed" | "Weak";
+
+export type SessionName = "premarket" | "regular" | "after" | "closed";
+
+export interface Bar {
+  t: number;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+  v: number;
+}
+
+export interface Stock {
+  symbol: string;
+  name: string;
+  theme: string;
+  price: number;
+  prevClose: number;
+  /** Last completed session, close to close. Decimal, 0.048 = 4.8%. */
+  changePct: number;
+  /** Opening gap of the last session, or the premarket gap when that is the source. */
+  gapPct: number;
+  /** Number shown in the Gap column. */
+  displayPct: number;
+  /** Average daily range. Decimal. */
+  adrPct: number;
+  /** Average daily dollar volume. */
+  dollarVolume: number;
+  marketCap: number | null;
+  largeCap: boolean;
+  scans: ScanKind[];
+  pullback: PullbackBadge | null;
+  spark: number[];
+  ema9: (number | null)[];
+  ema21: (number | null)[];
+  avwap: (number | null)[];
+}
+
+export interface ThemeGroup {
+  id: string;
+  name: string;
+  count: number;
+  heat: 1 | 2 | 3 | 4 | 5;
+  trend: Trend;
+  tickers: string[];
+  stocks: Stock[];
+}
+
+export interface MarketHealth {
+  label: HealthLabel;
+  spyPrice: number;
+  spyChangePct: number;
+  spyAbove21: boolean;
+  qqqPrice: number;
+  qqqChangePct: number;
+  qqqAbove21: boolean;
+  /** 0–100. Share of liquid stocks whose price is above the 50-day average. */
+  pctAbove50: number;
+  liquidCount: number;
+}
+
+export interface Watchlists {
+  leading: Stock[];
+  mediocre: Stock[];
+  small: Stock[];
+}
+
+export interface OpenCheckRow {
+  symbol: string;
+  name: string;
+  theme: string;
+  premarketPct: number;
+  nowPct: number;
+  price: number;
+  status: OpenStatus;
+}
+
+export interface OpenCheck {
+  ranAt: string;
+  ranAtLabel: string;
+  available: boolean;
+  note: string;
+  rows: OpenCheckRow[];
+}
+
+export interface PriorMember {
+  symbol: string;
+  theme: string;
+  scans: ScanKind[];
+}
+
+export interface Run {
+  kind: "premarket";
+  example: boolean;
+  ranAt: string;
+  ranAtLabel: string;
+  /** Trading session the daily prices come from, YYYY-MM-DD in New York. */
+  sessionDate: string;
+  gapMode: "premarket" | "last-session";
+  gapNote: string;
+  source: string;
+  universeSize: number;
+  charted: number;
+  passedFilters: number;
+  health: MarketHealth;
+  stocks: Stock[];
+  priorMembers: PriorMember[];
+  /** Where the hotter / steady / cooling comparison came from. */
+  trendSource: "history" | "reconstructed";
+  openCheck: OpenCheck | null;
+  warnings: string[];
+}
+
+export interface Settings {
+  scanGappers: boolean;
+  scanGainers: boolean;
+  scanLeaders: boolean;
+  openCheck: boolean;
+  trendArrows: boolean;
+  pullbackBadge: boolean;
+  watchlists: boolean;
+  marketHealth: boolean;
+}
+
+export interface StatusFile {
+  lastAttemptAt: string;
+  lastAttemptLabel: string;
+  lastAttemptKind: "morning" | "open-check";
+  lastAttemptOk: boolean;
+  lastError?: string;
+  lastSuccessAt?: string;
+  lastSuccessLabel?: string;
+}
+
+export interface HistoryFile {
+  date: string;
+  ranAt: string;
+  members: PriorMember[];
+}

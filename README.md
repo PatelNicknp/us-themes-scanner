@@ -1,3 +1,91 @@
-# New repo
+# Themes Scanner
 
-This repo was created by a Cursor cloud agent.
+A morning page for US stocks. It groups the names that show up in three scans, so you can see which themes are leading before the open.
+
+This is research only. It is not advice, and it is not a signal to buy or sell.
+
+Nothing here is published. The site runs on your computer until you say it is ready.
+
+## Open it
+
+In this folder:
+
+```bash
+npm install
+npm run dev
+```
+
+Then open http://127.0.0.1:3847
+
+The first time, if you have not run a scan yet, the page shows example numbers so you can see the layout. They are labeled Example data.
+
+## Run a real scan
+
+```bash
+npm run scan
+```
+
+That downloads a free US stock list and free daily prices, applies the filters, and saves the result. Refresh the page. The example label goes away.
+
+The after-the-open check:
+
+```bash
+npm run open-check
+```
+
+Run that on a weekday after 6:30 AM Pacific, once the morning scan has real premarket prices. It says which of the morning gappers are holding and which are fading. If the market is closed, it tells you that and leaves the morning list alone.
+
+You can also use the two buttons on the Settings page.
+
+## What the morning scan keeps
+
+A stock has to pass all of these:
+
+- Average daily dollar volume over $100 million
+- Average daily range (ADR) over 4%. 7% or more is highlighted
+- Price above the 50-day average
+- Common stock, not a fund or a warrant
+
+Then three lists:
+
+1. Pre-market gappers on strong volume. If premarket is closed, this uses stocks that opened up on volume in the last session, and the page says so.
+2. Yesterday's top gainers.
+3. Leaders over about the past month (21 trading days).
+
+Themes are the industries those names share. A theme needs at least two stocks. Names that were mislabeled by the industry list (nuclear, crypto, quantum, space, AI chips, and so on) are grouped by hand.
+
+Hotter, steady, or cooling compares the theme with about a week ago. After this has run for a week, it uses the saved runs. Before that, it rebuilds last week from the same price history.
+
+## Switches
+
+Settings has an on/off switch for each part:
+
+- Pre-market gappers
+- Yesterday's top gainers
+- One-month leaders
+- After-the-open check
+- Trend arrows
+- Pullback badges
+- Watchlists
+- Market health
+
+Turning one off only changes what you see. The saved scan still has the full result.
+
+A pullback badge means the stock peaked 3 to 7 sessions ago and is back near its 9 EMA, its 21 EMA, or the average price since that peak. Extended means it is still at the highs, well above those averages.
+
+## The weekday clock
+
+The schedule file is `.github/workflows/morning-scan.yml`. It is not turned on as a live site.
+
+When you want the automatic runs, turn on GitHub Actions for the repo. Two clocks are listed because Pacific time shifts by an hour in daylight saving. The job itself checks the Pacific clock, so only the slot that is actually 5:30 AM (or 6:45 AM) does the work.
+
+- Morning scan: about 5:30 AM Pacific, weekdays
+- After-the-open check: about 6:45 AM Pacific, weekdays
+
+The job writes `data/latest.json`. It does not deploy a website.
+
+## If a run fails
+
+The page keeps the last scan that worked and shows the time. A short note says the newer run did not finish.
+
+Daily prices come from Nasdaq's public stock list and daily history. Premarket prices, when the market is in premarket, come from Yahoo Finance. No API key. Prices are delayed. This is not advice.

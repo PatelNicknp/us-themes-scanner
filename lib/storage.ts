@@ -1,0 +1,67 @@
+import { mkdir, readdir, readFile, rename, unlink, writeFile } from "fs/promises";
+import path from "path";
+import type { HistoryFile, Run, StatusFile } from "./types";
+
+export const dataDir = path.join(process.cwd(), "data");
+export const historyDir = path.join(dataDir, "history");
+export const latestPath = path.join(dataDir, "latest.json");
+export const statusPath = path.join(dataDir, "status.json");
+
+async function writeJson(file: string, data: unknown) {
+  await mkdir(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp`;
+  await writeFile(tmp, JSON.stringify(data));
+  await rename(tmp, file);
+}
+
+export async function readLatest(): Promise<Run | null> {
+  try {
+    const text = await readFile(latestPath, "utf8");
+    const run = JSON.parse(text) as Run;
+    if (!run || !Array.isArray(run.stocks)) return null;
+    return run;
+  } catch {
+    return null;
+  }
+}
+
+export async function readStatus(): Promise<StatusFile | null> {
+  try {
+    return JSON.parse(await readFile(statusPath, "utf8")) as StatusFile;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeStatus(status: StatusFile) {
+  await writeJson(statusPath, status);
+}
+
+export async function writeLatest(run: Run) {
+  await writeJson(latestPath, run);
+}
+
+export async function writeHistory(file: HistoryFile) {
+  await writeJson(path.join(historyDir, `${file.date}.json`), file);
+  const names = (await readdir(historyDir)).filter((name) => name.endsWith(".json")).sort();
+  const extra = names.slice(0, Math.max(0, names.length - 30));
+  await Promise.all(extra.map((name) => unlink(path.join(historyDir, name)).catch(() => undefined)));
+}
+
+export async function readHistory(): Promise<HistoryFile[]> {
+  try {
+    const names = (await readdir(historyDir)).filter((name) => name.endsWith(".json"));
+    const files = await Promise.all(
+      names.map(async (name) => {
+        try {
+          return JSON.parse(await readFile(path.join(historyDir, name), "utf8")) as HistoryFile;
+        } catch {
+          return null;
+        }
+      }),
+    );
+    return files.filter((file): file is HistoryFile => !!file && Array.isArray(file.members));
+  } catch {
+    return [];
+  }
+}
