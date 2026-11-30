@@ -2,7 +2,7 @@ import { runOpenCheck } from "@/lib/run-open-check";
 import { runMorningScan } from "@/lib/scan";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 300;
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { kind?: string };
