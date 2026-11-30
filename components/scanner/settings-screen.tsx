@@ -84,8 +84,8 @@ export function SettingsScreen({ initialSettings }: { initialSettings: Settings 
       <h2 className="settings-group">Run it now</h2>
       <section className="card run-card">
         <p className="quiet">
-          The automatic morning run is about 5:30 AM Pacific on weekdays, with a second look around 6:45 AM.
-          Nothing here is published. These buttons only update the saved scan on this computer.
+          The weekday job runs about 5:30 AM Pacific, then checks the open around 6:45 AM. On the public
+          site, that job is what updates the numbers. These buttons update the copy on this computer.
         </p>
         <div className="run-actions">
           <Button disabled={busy !== null} onClick={() => run("morning")}>

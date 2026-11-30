@@ -1,8 +1,9 @@
 name: Morning scans
 
-# This file is ready for later. It does not publish the site.
-# Nick turns on GitHub Actions only after he says the scanner is good to go.
-# The job writes data files. It does not deploy a website.
+# Weekday clocks for the live scanner. Pacific time moves an hour with daylight
+# saving, and cron is UTC, so each job is listed twice. The scripts check the
+# real Pacific clock and skip the slot that is not 5:30 AM or 6:45 AM.
+# The copy that Origin can run is .depot/workflows/morning-scan.yml.
 
 on:
   schedule:
@@ -39,25 +40,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Choose the run
-        id: kind
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "kind=${{ inputs.kind }}" >> "$GITHUB_OUTPUT"
-            echo "flags=" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "30 12 * * 1-5" ] || [ "${{ github.event.schedule }}" = "30 13 * * 1-5" ]; then
-            echo "kind=morning" >> "$GITHUB_OUTPUT"
-            echo "flags=--scheduled" >> "$GITHUB_OUTPUT"
-          else
-            echo "kind=open-check" >> "$GITHUB_OUTPUT"
-            echo "flags=--scheduled" >> "$GITHUB_OUTPUT"
-          fi
+      # On a schedule, run both. Each script looks at the Pacific clock and
+      # leaves the other one alone, including across daylight saving.
       - name: Morning scan
-        if: steps.kind.outputs.kind == 'morning'
-        run: npx tsx scripts/scan.ts ${{ steps.kind.outputs.flags }}
+        if: github.event_name != 'workflow_dispatch'
+        run: npx tsx scripts/scan.ts --scheduled
       - name: After-open check
-        if: steps.kind.outputs.kind == 'open-check'
-        run: npx tsx scripts/open-check.ts ${{ steps.kind.outputs.flags }}
+        if: github.event_name != 'workflow_dispatch'
+        run: npx tsx scripts/open-check.ts --scheduled
+      - name: Manual morning scan
+        if: github.event_name == 'workflow_dispatch' && inputs.kind == 'morning'
+        run: npx tsx scripts/scan.ts
+      - name: Manual open check
+        if: github.event_name == 'workflow_dispatch' && inputs.kind == 'open-check'
+        run: npx tsx scripts/open-check.ts
       - name: Save the results
         run: |
           git config user.name "Themes Scanner"

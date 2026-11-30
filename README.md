@@ -75,14 +75,16 @@ A pullback badge means the stock peaked 3 to 7 sessions ago and is back near its
 
 ## The weekday clock
 
-The schedule file is `.github/workflows/morning-scan.yml`. It is not turned on as a live site.
+The live schedule is `.depot/workflows/morning-scan.yml`. It runs on weekdays:
 
-When you want the automatic runs, turn on GitHub Actions for the repo. Two clocks are listed because Pacific time shifts by an hour in daylight saving. The job itself checks the Pacific clock, so only the slot that is actually 5:30 AM (or 6:45 AM) does the work.
+- Morning scan: 5:30 AM Pacific
+- After-the-open check: 6:45 AM Pacific
 
-- Morning scan: about 5:30 AM Pacific, weekdays
-- After-the-open check: about 6:45 AM Pacific, weekdays
+Pacific time shifts by an hour in daylight saving, and the clock in that file is UTC, so each run is listed twice. The scripts check the real Pacific time and skip the extra slot.
 
-The job writes `data/latest.json`. It does not deploy a website.
+The job writes `data/latest.json` and pushes it. A host that rebuilds when the Origin repo changes will show the new scan.
+
+Depot is the runner that can start that file from an Origin repo. Connecting it is a one-time sign-in, described in the project notes if it is not connected yet.
 
 ## If a run fails
 

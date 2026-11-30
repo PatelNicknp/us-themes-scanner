@@ -1,0 +1,61 @@
+name: Morning scans
+
+# This is the weekday schedule for the Origin repo. Depot runs it from the
+# default branch. Cron is UTC, so each Pacific time is listed twice. The
+# scripts check America/Los_Angeles and skip the slot that is not theirs.
+# 12:30 UTC is 5:30 AM during daylight time. 13:30 UTC is 5:30 AM in winter.
+# 13:45 UTC is 6:45 AM during daylight time. 14:45 UTC is 6:45 AM in winter.
+
+on:
+  schedule:
+    - cron: "30 12 * * 1-5"
+    - cron: "30 13 * * 1-5"
+    - cron: "45 13 * * 1-5"
+    - cron: "45 14 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: Which run
+        type: choice
+        options:
+          - morning
+          - open-check
+        default: morning
+
+concurrency:
+  group: themes-scanner
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: depot-ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Morning scan
+        if: github.event_name != 'workflow_dispatch'
+        run: npx tsx scripts/scan.ts --scheduled
+      - name: After-open check
+        if: github.event_name != 'workflow_dispatch'
+        run: npx tsx scripts/open-check.ts --scheduled
+      - name: Manual morning scan
+        if: github.event_name == 'workflow_dispatch' && inputs.kind == 'morning'
+        run: npx tsx scripts/scan.ts
+      - name: Manual open check
+        if: github.event_name == 'workflow_dispatch' && inputs.kind == 'open-check'
+        run: npx tsx scripts/open-check.ts
+      - name: Save the results
+        run: |
+          git config user.name "Themes Scanner"
+          git config user.email "actions@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then
+            echo "No new results."
+          else
+            git commit -m "Update scan results"
+            git push
+          fi
