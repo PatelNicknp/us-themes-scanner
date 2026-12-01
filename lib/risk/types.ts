@@ -75,6 +75,10 @@ export interface StressCell {
   kind: BasketKind;
   /** Decimal return over the window. Null when the group was not listed yet. */
   ret: number | null;
+  /** Theme members that had prices for the whole stretch. */
+  covered?: number;
+  method?: "equal" | "median";
+  outlier?: string | null;
 }
 
 export interface StressRow {

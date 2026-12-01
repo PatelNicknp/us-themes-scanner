@@ -20,6 +20,7 @@ import {
   pearson,
   percentChangeOver,
   returnsToLevels,
+  themeStretchReturn,
   windowReturn,
 } from "./math";
 import type {
@@ -31,6 +32,7 @@ import type {
   Point,
   RiskInput,
   RiskReport,
+  StressCell,
   StressRow,
   VarRow,
   Weather,
@@ -485,18 +487,37 @@ export function buildRiskReport(input: RiskInput): RiskReport {
   }
 
   const usable = prepared.filter((row) => row.returns);
+  const stressCell = (row: (typeof prepared)[number], start: string, end: string): StressCell => {
+    if (row.basket.kind === "theme") {
+      const stretch = themeStretchReturn(
+        row.basket.symbols.map((symbol) => ({ symbol, points: input.prices[symbol] ?? [] })),
+        start,
+        end,
+      );
+      return {
+        id: row.basket.id,
+        name: row.basket.name,
+        kind: row.basket.kind,
+        ret: stretch.ret,
+        covered: stretch.n,
+        method: stretch.method ?? undefined,
+        outlier: stretch.outlier,
+      };
+    }
+    return {
+      id: row.basket.id,
+      name: row.basket.name,
+      kind: row.basket.kind,
+      ret: windowReturn(levels.get(row.basket.id) ?? [], start, end).ret,
+    };
+  };
   const stress: StressRow[] = EPISODES.map((episode) => ({
     id: episode.id,
     name: episode.name,
     start: episode.start,
     end: episode.end,
     blurb: episode.blurb,
-    cells: usable.map((row) => ({
-      id: row.basket.id,
-      name: row.basket.name,
-      kind: row.basket.kind,
-      ret: windowReturn(levels.get(row.basket.id) ?? [], episode.start, episode.end).ret,
-    })),
+    cells: usable.map((row) => stressCell(row, episode.start, episode.end)),
   }));
   const oilWindow = windowReturn(input.macro.oil, "1990-08-01", "1990-10-11").ret;
   const gulf = stress.find((row) => row.id === "gulf-1990");
@@ -529,12 +550,7 @@ export function buildRiskReport(input: RiskInput): RiskReport {
       start: span.start,
       end: span.end,
       blurb: `The inflation number was ${sign}${surprise.surprise.toFixed(2)} percentage points away from the recent monthly pace. The return is for the month the number came out.`,
-      cells: usable.map((row) => ({
-        id: row.basket.id,
-        name: row.basket.name,
-        kind: row.basket.kind,
-        ret: windowReturn(levels.get(row.basket.id) ?? [], span.start, span.end).ret,
-      })),
+      cells: usable.map((row) => stressCell(row, span.start, span.end)),
     });
   }
 

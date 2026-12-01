@@ -10,6 +10,7 @@ import {
   ols,
   pearson,
   scenarioImpact,
+  themeStretchReturn,
   windowReturn,
 } from "../lib/risk/math";
 import type { Point, RiskInput } from "../lib/risk/types";
@@ -209,6 +210,45 @@ describe("geopolitical workbook", () => {
     expect(points.length).toBeGreaterThan(200);
     expect(points[points.length - 1].value).toBeGreaterThan(50);
     expect(points[points.length - 1].date.startsWith("20")).toBe(true);
+  });
+});
+
+describe("theme stretch", () => {
+  const ends = (start: string, end: string, from: number, to: number) => [
+    { date: start, value: from },
+    { date: end, value: to },
+  ];
+
+  it("uses the median when one member skews the stretch", () => {
+    const result = themeStretchReturn(
+      [
+        { symbol: "AAA", points: ends("2020-02-19", "2020-03-23", 100, 90) },
+        { symbol: "BBB", points: ends("2020-02-19", "2020-03-23", 100, 97) },
+        { symbol: "CCC", points: ends("2020-02-19", "2020-03-23", 100, 140) },
+        { symbol: "DDD", points: [] },
+        { symbol: "EEE", points: ends("2021-04-15", "2021-06-01", 50, 40) },
+      ],
+      "2020-02-19",
+      "2020-03-23",
+    );
+    expect(result.n).toBe(3);
+    expect(result.method).toBe("median");
+    expect(result.outlier).toBe("CCC");
+    expect(result.ret).toBeCloseTo(-0.03, 4);
+    expect(result.ret).not.toBeCloseTo((-0.1 + -0.03 + 0.4) / 3, 2);
+  });
+
+  it("leaves the theme off when fewer than 3 members covered the stretch", () => {
+    const result = themeStretchReturn(
+      [
+        { symbol: "INSM", points: ends("2008-09-15", "2009-03-09", 5.88, 9) },
+        { symbol: "MRNA", points: ends("2018-12-07", "2020-03-23", 20, 26) },
+      ],
+      "2008-09-15",
+      "2009-03-09",
+    );
+    expect(result.ret).toBeNull();
+    expect(result.n).toBe(1);
   });
 });
 

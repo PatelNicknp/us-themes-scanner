@@ -142,6 +142,66 @@ export function pearson(left: number[], right: number[]): number | null {
   return num / Math.sqrt(denL * denR);
 }
 
+export interface StretchMember {
+  symbol: string;
+  ret: number;
+}
+
+export interface StretchResult {
+  ret: number | null;
+  /** Members with prices from the start of the stretch through the end. */
+  n: number;
+  members: number;
+  method: "equal" | "median" | null;
+  outlier: string | null;
+}
+
+/**
+ * A member covers the stretch only when its history starts on or before the window
+ * and still has a price at the end. The return is that member's own close-to-close move.
+ */
+export function memberStretchReturn(points: Point[], start: string, end: string): number | null {
+  if (points.length < 2 || points[0].date > start || points[points.length - 1].date < end) return null;
+  const inside = points.filter((point) => point.date >= start && point.date <= end);
+  if (inside.length < 2 || !(inside[0].value > 0)) return null;
+  return inside[inside.length - 1].value / inside[0].value - 1;
+}
+
+/**
+ * Theme return for one past shock.
+ * Keep the theme only when at least half of today's members, and at least 3 stocks, covered the whole stretch.
+ * Equal-weight those stocks. If one stock is much further from the median than the next, use the median and name it.
+ */
+export function themeStretchReturn(
+  members: { symbol: string; points: Point[] }[],
+  start: string,
+  end: string,
+): StretchResult {
+  const covered: StretchMember[] = [];
+  for (const member of members) {
+    const ret = memberStretchReturn(member.points, start, end);
+    if (ret != null && Number.isFinite(ret)) covered.push({ symbol: member.symbol, ret });
+  }
+  const need = Math.max(3, Math.ceil(members.length / 2));
+  if (covered.length < need) {
+    return { ret: null, n: covered.length, members: members.length, method: null, outlier: null };
+  }
+  const ordered = [...covered].sort((a, b) => a.ret - b.ret);
+  const mid = Math.floor(ordered.length / 2);
+  const median = ordered.length % 2 === 0 ? (ordered[mid - 1].ret + ordered[mid].ret) / 2 : ordered[mid].ret;
+  const byGap = covered
+    .map((member) => ({ ...member, gap: Math.abs(member.ret - median) }))
+    .sort((a, b) => b.gap - a.gap);
+  const furthest = byGap[0];
+  const nextGap = byGap[1]?.gap ?? 0;
+  const dominates = furthest.gap >= 0.15 && furthest.gap >= nextGap * 2;
+  if (dominates) {
+    return { ret: median, n: covered.length, members: members.length, method: "median", outlier: furthest.symbol };
+  }
+  const average = covered.reduce((sum, member) => sum + member.ret, 0) / covered.length;
+  return { ret: average, n: covered.length, members: members.length, method: "equal", outlier: null };
+}
+
 export function windowReturn(
   points: Point[],
   start: string,

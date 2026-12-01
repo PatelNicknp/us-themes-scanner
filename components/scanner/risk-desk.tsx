@@ -100,16 +100,17 @@ function rankKind(kind: string): number {
 function heatShort(name: string): string {
   if (/US market|^SPY$/i.test(name)) return "SPY";
   if (/Nasdaq/i.test(name)) return "QQQ";
-  if (/Small/i.test(name)) return "IWM";
+  if (/Small|^IWM$/i.test(name)) return "IWM";
   if (/software/i.test(name)) return "Soft.";
   if (/biotech/i.test(name)) return "Bio.";
   if (name.length <= 6) return name;
   return `${name.slice(0, 5)}.`;
 }
 
-function shockLabel(name: string): string {
-  if (/US market|^SPY$/i.test(name)) return "SPY";
-  if (/Nasdaq/i.test(name)) return "QQQ";
+function cardName(name: string): string {
+  if (/US market|^SPY$/i.test(name)) return "SPY (US market)";
+  if (/Nasdaq|^QQQ$/i.test(name)) return "QQQ (Nasdaq 100)";
+  if (/Small caps|^IWM$/i.test(name)) return "IWM (Small caps)";
   return name;
 }
 
@@ -265,7 +266,7 @@ function FactorCard({ report }: { report: RiskReport }) {
                   </tr>,
                   ...group.rows.map((row) => (
                     <tr key={row.id}>
-                      <td className="name">{row.name}</td>
+                      <td className="name">{cardName(row.name)}</td>
                       {columns.map((col) => (
                         <td key={col.key}>
                           <Chip beta={row.betas[col.key]} factor={col.key} />
@@ -285,7 +286,7 @@ function FactorCard({ report }: { report: RiskReport }) {
               <div className="f-group-label">{group.label}</div>
               {group.rows.map((row) => (
                 <div className="frow" key={row.id}>
-                  <div className="frow-name">{row.name}</div>
+                  <div className="frow-name">{cardName(row.name)}</div>
                   <div className="frow-chips">
                     {columns.map((col) => (
                       <Chip key={col.key} beta={row.betas[col.key]} factor={col.key} named />
@@ -306,7 +307,7 @@ function FactorCard({ report }: { report: RiskReport }) {
         </button>
       ) : null}
       {creditMissing ? <p className="source">Credit spreads did not download this run, so that column is left off.</p> : null}
-      <p className="source">Estimated from how these groups moved with free public data over the last 36 months. n/a means that series was missing.</p>
+      <p className="source">Estimated from how these groups moved with free public data over the last 36 months.</p>
     </section>
   );
 }
@@ -355,21 +356,18 @@ function StressCard({ report, history }: { report: RiskReport; history: HistoryR
   );
 }
 
-function shockRows(cells: StressCell[], spyRecovery: number | null | undefined): { id: string; name: string; ret: number; recovery: number | null | undefined }[] {
+function shockRows(cells: StressCell[], spyRecovery: number | null | undefined) {
   const wanted = cells.filter((cell) => {
     if (cell.ret == null) return false;
     if (cell.kind === "theme") return true;
     return /US market|^SPY$|Nasdaq/i.test(cell.name);
   });
   const rank = (cell: StressCell) => (/US market|^SPY$/i.test(cell.name) ? 0 : /Nasdaq/i.test(cell.name) ? 1 : 2);
-  return [...wanted]
-    .sort((a, b) => rank(a) - rank(b))
-    .map((cell) => ({
-      id: cell.id,
-      name: shockLabel(cell.name),
-      ret: cell.ret as number,
-      recovery: /US market|^SPY$/i.test(cell.name) ? spyRecovery : undefined,
-    }));
+  return [...wanted].sort((a, b) => rank(a) - rank(b)).map((cell) => ({
+    ...cell,
+    name: cardName(cell.name),
+    recovery: /US market|^SPY$/i.test(cell.name) ? spyRecovery : undefined,
+  }));
 }
 
 function ShockEvent({
@@ -390,7 +388,17 @@ function ShockEvent({
         <div className="shock-dates">{plainSpan(event.row.start, event.row.end)}</div>
       </div>
       {bars.map((bar) => (
-        <Bar key={bar.id} name={bar.name} ret={bar.ret} recovery={bar.recovery} />
+        <div key={bar.id}>
+          <Bar name={bar.name} ret={bar.ret} recovery={bar.recovery} />
+          {bar.kind === "theme" && bar.covered ? (
+            <p className="bar-note">
+              Based on {bar.covered} stocks
+              {bar.method === "median" && bar.outlier
+                ? `. ${bar.outlier} moved much more than the rest, so this is the median.`
+                : ", equal weight."}
+            </p>
+          ) : null}
+        </div>
       ))}
       {missing.length ? (
         <p className="source">{missing.join(" and ")} had no prices for this stretch, so {missing.length === 1 ? "it is" : "they are"} left off.</p>
@@ -487,7 +495,7 @@ function WhatIfCard({ report }: { report: RiskReport }) {
         {(shown) =>
           rows.slice(0, shown).map((row) => (
             <div className="bar-row" key={row.id}>
-              <div className="bar-name">{row.name}</div>
+              <div className="bar-name">{cardName(row.name)}</div>
               <div className="bar-track">
                 <div className={`bar-fill ${row.impact >= 0 ? "up" : "dn"}`} style={{ width: `${stressBarWidth(row.impact)}%` }} />
               </div>
@@ -551,9 +559,9 @@ function BadDayCard({ report }: { report: RiskReport }) {
             const worse = row.hist.es1_95;
             return (
               <article className="badday" key={row.id}>
-                <div className="badday-name">{row.name}</div>
+                <div className="badday-name">{cardName(row.name)}</div>
                 <p>
-                  On a bad day (1 in 20), {row.name} could drop about {bad == null ? "an unknown amount" : `${(bad * 100).toFixed(1)}%`}. On
+                  On a bad day (1 in 20), {cardName(row.name)} could drop about {bad == null ? "an unknown amount" : `${(bad * 100).toFixed(1)}%`}. On
                   the worst of those days, about {worse == null ? "an unknown amount" : `${(worse * 100).toFixed(1)}%`}.
                 </p>
                 <div className="terms">
@@ -595,8 +603,7 @@ function HeatCard({ report }: { report: RiskReport }) {
               <th className="lab" />
               {labels.map((label) => (
                 <th key={label.id}>
-                  <span className="heat-full">{label.name}</span>
-                  <span className="heat-short">{heatShort(label.name)}</span>
+                  {heatShort(label.name)}
                 </th>
               ))}
             </tr>
@@ -605,8 +612,7 @@ function HeatCard({ report }: { report: RiskReport }) {
             {labels.map((label, row) => (
               <tr key={label.id}>
                 <td className="lab">
-                  <span className="heat-full">{label.name}</span>
-                  <span className="heat-short">{heatShort(label.name)}</span>
+                  {heatShort(label.name)}
                 </td>
                 {values[row].map((value, col) => {
                   const style = value == null ? undefined : heatStyle(value);
@@ -632,6 +638,7 @@ function HeatCard({ report }: { report: RiskReport }) {
         </div>
         <span>Move together</span>
       </div>
+      <p className="heat-key">{labels.map((label) => `${heatShort(label.name)} = ${label.name}`).join(", ")}</p>
       {hasSectors ? (
         <button type="button" className="more-btn" onClick={() => setMore((value) => !value)}>
           {more ? "Show less" : "Show more"}
