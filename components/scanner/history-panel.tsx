@@ -5,83 +5,109 @@ import type { HistoryReport, OutcomeStat } from "@/lib/history/types";
 import type { Move } from "@/lib/history/moves";
 import type { Settings } from "@/lib/types";
 import { percentText } from "@/lib/risk/words";
+import { Fold, MoreRows } from "./fold";
 
 export function HistoryPanel({ report, settings }: { report: HistoryReport | null; settings: Settings }) {
   if (!report) {
     return (
       <section className="rc-card" data-risk-section="history">
         <h2>Market history</h2>
-        <div className="card empty">Market history has not been saved yet. It is built with the morning scan.</div>
+        <p className="fold-summary">Market history has not been saved yet. It is built with the morning scan.</p>
       </section>
     );
   }
-  const any =
+  const historyOn =
     settings.historyCoverage ||
     settings.historyMoves ||
     settings.historyEvents ||
     settings.historyPlaybook ||
     settings.historyChart ||
-    settings.historyDaily ||
-    settings.historyUpcoming ||
     settings.historyToday;
-  if (!any) return null;
+  const dailyOn = settings.historyDaily || settings.historyUpcoming;
+  if (!historyOn && !dailyOn) return null;
   return (
     <>
-      {settings.historyToday ? <TodaySection report={report} /> : null}
-      {settings.historyCoverage ? <CoverageSection report={report} /> : null}
-      {settings.historyChart ? <ChartSection report={report} /> : null}
-      {settings.historyMoves ? <MovesSection report={report} /> : null}
-      {settings.historyEvents ? <EventsSection report={report} /> : null}
-      {settings.historyPlaybook ? <PlaybookSection report={report} /> : null}
-      {settings.historyDaily ? <DailySection report={report} /> : null}
-      {settings.historyUpcoming ? <UpcomingSection report={report} /> : null}
+      {historyOn ? (
+        <Fold title="Market history" summary={historySummary(report)} section="history">
+          {settings.historyToday ? <TodaySection report={report} /> : null}
+          {settings.historyCoverage ? <CoverageSection report={report} /> : null}
+          {settings.historyChart ? <ChartSection report={report} /> : null}
+          {settings.historyMoves ? <MovesSection report={report} /> : null}
+          {settings.historyEvents ? <EventsSection report={report} /> : null}
+          {settings.historyPlaybook ? <PlaybookSection report={report} /> : null}
+        </Fold>
+      ) : null}
+      {dailyOn ? (
+        <Fold title="Daily event reactions" summary={dailySummary(report)} section="history-daily">
+          {settings.historyDaily ? <DailySection report={report} /> : null}
+          {settings.historyUpcoming ? <UpcomingSection report={report} /> : null}
+        </Fold>
+      ) : null}
     </>
   );
 }
 
+function historySummary(report: HistoryReport): string {
+  const bears = report.moves.filter((move) => move.kind === "bear").length;
+  const corrections = report.moves.filter((move) => move.kind === "correction").length;
+  const crashes = report.moves.filter((move) => move.kind === "crash").length;
+  return `${bears} bears, ${corrections} corrections, and ${crashes} crash days, plus ${report.events.length} named events.`;
+}
+
+function dailySummary(report: HistoryReport): string {
+  const kinds = report.outcomes.filter((outcome) => outcome.n > 0).length;
+  const next = report.upcoming[0];
+  if (next) return `${kinds} kinds of past days. Next up: ${next.name} on ${next.date}.`;
+  return `${kinds} kinds of past days, from Fed decisions to oil jumps.`;
+}
+
 function TodaySection({ report }: { report: HistoryReport }) {
   return (
-    <section className="rc-card" data-risk-section="history-today">
-      <h2>Why the market moved</h2>
+    <div className="fold-block" data-risk-section="history-today">
+      <h3>Why the market moved</h3>
       <p className="quiet">{report.today?.sentence ?? "No session is saved yet."}</p>
       <details className="words">
         <summary>What this means</summary>
         <p>This tags the latest session with events that fell on that day. A quiet day can still move. No tag means none of the listed events landed then.</p>
       </details>
-    </section>
+    </div>
   );
 }
 
 function CoverageSection({ report }: { report: HistoryReport }) {
   return (
-    <section className="rc-card" data-risk-section="history-coverage">
-      <h2>What the history covers</h2>
+    <div className="fold-block" data-risk-section="history-coverage">
+      <h3>What the history covers</h3>
       <p className="quiet">Free data only. A blank end date means that series did not download.</p>
-      <div className="scroll">
-        <table className="sheet">
-          <thead>
-            <tr>
-              <th>Dataset</th>
-              <th>From</th>
-              <th>To</th>
-              <th>How often</th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.coverage.map((row) => (
-              <tr key={row.id}>
-                <td title={row.note}>
-                  {row.name}
-                  <span className="fine"> {row.source}</span>
-                </td>
-                <td>{row.start ?? "—"}</td>
-                <td>{row.end ?? "—"}</td>
-                <td>{row.frequency}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <MoreRows count={report.coverage.length} limit={6}>
+        {(shown) => (
+          <div className="scroll">
+            <table className="sheet">
+              <thead>
+                <tr>
+                  <th>Dataset</th>
+                  <th>From</th>
+                  <th>To</th>
+                  <th>How often</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.coverage.slice(0, shown).map((row) => (
+                  <tr key={row.id}>
+                    <td title={row.note}>
+                      {row.name}
+                      <span className="fine"> {row.source}</span>
+                    </td>
+                    <td>{row.start ?? "n/a"}</td>
+                    <td>{row.end ?? "n/a"}</td>
+                    <td>{row.frequency}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </MoreRows>
       {report.gaps.length ? (
         <ul className="reason-list">
           {report.gaps.map((gap) => (
@@ -89,7 +115,7 @@ function CoverageSection({ report }: { report: HistoryReport }) {
           ))}
         </ul>
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -110,8 +136,8 @@ function ChartSection({ report }: { report: HistoryReport }) {
   const yOf = (value: number) => height - 16 - ((value - min) / span) * (height - 32);
   const line = points.map((point) => `${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`).join(" ");
   return (
-    <section className="rc-card" data-risk-section="history-chart">
-      <h2>Since 1871</h2>
+    <div className="fold-block" data-risk-section="history-chart">
+      <h3>Since 1871</h3>
       <p className="quiet">
         A growth line of monthly US stock prices. Shiller until daily S&P prices begin, then the S&P 500. Dots are named events. This is price, not a forecast.
       </p>
@@ -123,7 +149,7 @@ function ChartSection({ report }: { report: HistoryReport }) {
           </circle>
         ))}
       </svg>
-    </section>
+    </div>
   );
 }
 
@@ -132,11 +158,11 @@ function MovesSection({ report }: { report: HistoryReport }) {
   const [sort, setSort] = useState<"date" | "depth">("date");
   const rows = useMemo(() => {
     const list = report.moves.filter((move) => kind === "all" || move.kind === kind);
-    return [...list].sort((a, b) => (sort === "depth" ? a.depth - b.depth : a.start.localeCompare(b.start)));
+    return [...list].sort((a, b) => (sort === "depth" ? a.depth - b.depth : b.start.localeCompare(a.start)));
   }, [report.moves, kind, sort]);
   return (
-    <section className="rc-card" data-risk-section="history-moves">
-      <h2>Bears, corrections, bulls, and crash days</h2>
+    <div className="fold-block" data-risk-section="history-moves">
+      <h3>Bears, corrections, bulls, and crash days</h3>
       <p className="quiet">
         A bear is a close 20% or more below a peak. A correction is 10% to just under 20%. A bull is a 20% rise off that low. A crash day is one session down 5% or more. Before December 1927 this uses Shiller monthly prices.
       </p>
@@ -150,36 +176,39 @@ function MovesSection({ report }: { report: HistoryReport }) {
           Sort by {sort === "date" ? "size" : "date"}
         </button>
       </div>
-      <div className="scroll">
-        <table className="sheet">
-          <thead>
-            <tr>
-              <th>Kind</th>
-              <th>From</th>
-              <th>To</th>
-              <th>Size</th>
-              <th>Length</th>
-              <th>Recovery</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.slice(0, 80).map((move) => (
-              <tr key={`${move.kind}-${move.start}-${move.end}`}>
-                <td>{move.kind}</td>
-                <td>{move.start}</td>
-                <td>{move.end}</td>
-                <td className={move.depth >= 0 ? "up" : "down"}>{percentText(move.depth, 1)}</td>
-                <td>
-                  {move.sessions} {move.unit === "month" ? "months" : "sessions"}
-                </td>
-                <td>{move.recoverySessions == null ? "Not yet" : `${move.recoverySessions} ${move.unit === "month" ? "months" : "sessions"}`}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {rows.length > 80 ? <p className="fine">Showing 80 of {rows.length}.</p> : null}
-    </section>
+      <MoreRows count={rows.length} limit={6}>
+        {(shown) => (
+          <div className="scroll">
+            <table className="sheet">
+              <thead>
+                <tr>
+                  <th>Kind</th>
+                  <th>From</th>
+                  <th>To</th>
+                  <th>Size</th>
+                  <th>Length</th>
+                  <th>Recovery</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.slice(0, shown).map((move) => (
+                  <tr key={`${move.kind}-${move.start}-${move.end}`}>
+                    <td>{move.kind}</td>
+                    <td>{move.start}</td>
+                    <td>{move.end}</td>
+                    <td className={move.depth >= 0 ? "up" : "down"}>{percentText(move.depth, 1)}</td>
+                    <td>
+                      {move.sessions} {move.unit === "month" ? "months" : "sessions"}
+                    </td>
+                    <td>{move.recoverySessions == null ? "Not yet" : `${move.recoverySessions} ${move.unit === "month" ? "months" : "sessions"}`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </MoreRows>
+    </div>
   );
 }
 
@@ -189,11 +218,11 @@ function EventsSection({ report }: { report: HistoryReport }) {
   const categories = ["all", ...new Set(report.events.map((event) => event.category))];
   const rows = [...report.events]
     .filter((event) => category === "all" || event.category === category)
-    .sort((a, b) => (sort === "move" ? (a.spx ?? 0) - (b.spx ?? 0) : a.start.localeCompare(b.start)));
+    .sort((a, b) => (sort === "move" ? (a.spx ?? 0) - (b.spx ?? 0) : b.start.localeCompare(a.start)));
   return (
-    <section className="rc-card" data-risk-section="history-events">
-      <h2>Named events</h2>
-      <p className="quiet">The cause is from the cited source. The percent is calculated from prices. A dash means that market was not in the free data yet.</p>
+    <div className="fold-block" data-risk-section="history-events">
+      <h3>Named events</h3>
+      <p className="quiet">The cause is from the cited source. The percent is calculated from prices. n/a means that market was not in the free data yet.</p>
       <div className="filter-row">
         {categories.map((item) => (
           <button key={item} type="button" className={item === category ? "filter on" : "filter"} onClick={() => setCategory(item)}>
@@ -204,80 +233,98 @@ function EventsSection({ report }: { report: HistoryReport }) {
           Sort by {sort === "date" ? "S&P move" : "date"}
         </button>
       </div>
-      <div className="stack">
-        {rows.map((event) => (
-          <article key={event.id} className="card event-card">
-            <p className="kicker">{event.category}</p>
-            <h3>{event.name}</h3>
-            <p>{event.cause}</p>
-            <p className={event.spx != null && event.spx < 0 ? "down" : "up"}>
-              US stocks {event.spx == null ? "—" : percentText(event.spx, 1)}
-              {event.recoverySessions != null ? `, back in ${event.recoverySessions} sessions` : ""}
-            </p>
-            <p className="fine">
-              {event.start} to {event.end}. {event.source}.{" "}
-              <a href={event.url}>Source</a>
-            </p>
-            {event.assets.length ? (
-              <p className="quiet">
-                {event.assets.slice(0, 8).map((asset) => `${asset.name} ${formatAsset(asset.name, asset.ret)}`).join(" · ")}
-              </p>
-            ) : (
-              <p className="quiet">Other markets in this file do not cover this window.</p>
-            )}
-          </article>
-        ))}
-      </div>
-    </section>
+      <MoreRows count={rows.length} limit={4}>
+        {(shown) => (
+          <div className="stack">
+            {rows.slice(0, shown).map((event) => (
+              <article key={event.id} className="card event-card">
+                <p className="kicker">{event.category}</p>
+                <h3>{event.name}</h3>
+                <p>{event.cause}</p>
+                <p className={event.spx != null && event.spx < 0 ? "down" : "up"}>
+                  US stocks {event.spx == null ? "n/a" : percentText(event.spx, 1)}
+                  {event.recoverySessions != null ? `, back in ${event.recoverySessions} sessions` : ""}
+                </p>
+                <p className="fine">
+                  {event.start} to {event.end}. {event.source}. <a href={event.url}>Source</a>
+                </p>
+                {event.assets.length ? (
+                  <p className="quiet">
+                    {event.assets
+                      .filter((asset) => asset.ret != null)
+                      .slice(0, 6)
+                      .map((asset) => `${asset.name} ${formatAsset(asset.name, asset.ret)}`)
+                      .join(" · ")}
+                  </p>
+                ) : (
+                  <p className="quiet">Other markets in this file do not cover this window.</p>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+      </MoreRows>
+    </div>
   );
 }
 
 function PlaybookSection({ report }: { report: HistoryReport }) {
   return (
-    <section className="rc-card" data-risk-section="history-playbook">
-      <h2>How the market usually reacts</h2>
+    <div className="fold-block" data-risk-section="history-playbook">
+      <h3>How the market usually reacts</h3>
       <p className="quiet">Median and worst US stock move for each kind of cause. Recovery is in sessions, and only when daily prices cover the event.</p>
-      <div className="scroll">
-        <table className="sheet">
-          <thead>
-            <tr>
-              <th>Cause</th>
-              <th>Cases</th>
-              <th>Median</th>
-              <th>Worst</th>
-              <th>Median recovery</th>
-              <th>Held up best</th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.playbook.map((row) => (
-              <tr key={row.category}>
-                <td>{row.label}</td>
-                <td>{row.n}</td>
-                <td>{row.median == null ? "—" : percentText(row.median, 1)}</td>
-                <td>{row.worst == null ? "—" : percentText(row.worst, 1)}</td>
-                <td>{row.medianRecovery == null ? "—" : `${Math.round(row.medianRecovery)} sessions`}</td>
-                <td>{row.heldUp ?? "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+      <MoreRows count={report.playbook.length} limit={5}>
+        {(shown) => (
+          <div className="scroll">
+            <table className="sheet">
+              <thead>
+                <tr>
+                  <th>Cause</th>
+                  <th>Cases</th>
+                  <th>Median</th>
+                  <th>Worst</th>
+                  <th>Median recovery</th>
+                  <th>Held up best</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.playbook.slice(0, shown).map((row) => (
+                  <tr key={row.category}>
+                    <td>{row.label}</td>
+                    <td>{row.n}</td>
+                    <td>{row.median == null ? "n/a" : percentText(row.median, 1)}</td>
+                    <td>{row.worst == null ? "n/a" : percentText(row.worst, 1)}</td>
+                    <td>{row.medianRecovery == null ? "n/a" : `${Math.round(row.medianRecovery)} sessions`}</td>
+                    <td>{row.heldUp ?? "n/a"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </MoreRows>
+    </div>
   );
 }
 
 function DailySection({ report }: { report: HistoryReport }) {
+  const rows = report.outcomes.filter((outcome) => outcome.horizons.some((horizon) => horizon.n > 0));
   return (
-    <section className="rc-card" data-risk-section="history-daily">
-      <h2>Day by day</h2>
+    <div className="fold-block" data-risk-section="history-outcomes">
+      <h3>How those days turned out</h3>
       <p className="quiet">
         Fed days use the New York Fed effective rate for the hike, cut, or hold, and the 2-year yield that day as the surprise. Oil days are a 5% move. CPI rows are the whole month, because the release calendar was not available. Hit rate is the share of times the S&P was up.
       </p>
-      {report.outcomes.map((outcome) => (
-        <OutcomeTable key={outcome.id} outcome={outcome} />
-      ))}
-    </section>
+      <MoreRows count={rows.length} limit={4}>
+        {(shown) => (
+          <>
+            {rows.slice(0, shown).map((outcome) => (
+              <OutcomeTable key={outcome.id} outcome={outcome} />
+            ))}
+          </>
+        )}
+      </MoreRows>
+    </div>
   );
 }
 
@@ -305,11 +352,11 @@ function OutcomeTable({ outcome }: { outcome: OutcomeStat }) {
             {usable.map((horizon) => (
               <tr key={horizon.id}>
                 <td>{horizon.label}</td>
-                <td>{fmt(outcome, horizon.median)}</td>
-                <td>{fmt(outcome, horizon.average)}</td>
-                <td>{horizon.hitRate == null ? "—" : `${Math.round(horizon.hitRate * 100)}%`}</td>
-                <td>{fmt(outcome, horizon.worst)}</td>
-                <td>{fmt(outcome, horizon.best)}</td>
+                <td>{fmt(horizon.median)}</td>
+                <td>{fmt(horizon.average)}</td>
+                <td>{horizon.hitRate == null ? "n/a" : `${Math.round(horizon.hitRate * 100)}%`}</td>
+                <td>{fmt(horizon.worst)}</td>
+                <td>{fmt(horizon.best)}</td>
               </tr>
             ))}
           </tbody>
@@ -321,28 +368,34 @@ function OutcomeTable({ outcome }: { outcome: OutcomeStat }) {
 
 function UpcomingSection({ report }: { report: HistoryReport }) {
   return (
-    <section className="rc-card" data-risk-section="history-upcoming">
-      <h2>Next two weeks</h2>
+    <div className="fold-block" data-risk-section="history-upcoming">
+      <h3>Next two weeks</h3>
       {report.upcoming.length ? (
-        report.upcoming.map((item) => (
-          <article key={item.date + item.name} className="card">
-            <p className="kicker">{item.date}</p>
-            <h3>{item.name}</h3>
-            <p className="fine">{item.source}</p>
-            {item.lines.map((line) => (
-              <p key={line}>{line}</p>
-            ))}
-          </article>
-        ))
+        <MoreRows count={report.upcoming.length} limit={3}>
+          {(shown) => (
+            <>
+              {report.upcoming.slice(0, shown).map((item) => (
+                <article key={item.date + item.name} className="card">
+                  <p className="kicker">{item.date}</p>
+                  <h3>{item.name}</h3>
+                  <p className="fine">{item.source}</p>
+                  {item.lines.map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                </article>
+              ))}
+            </>
+          )}
+        </MoreRows>
       ) : (
         <div className="card empty">No Fed meeting is on the free calendar in the next two weeks. Other release calendars were not available.</div>
       )}
-    </section>
+    </div>
   );
 }
 
 function formatAsset(name: string, value: number | null): string {
-  if (value == null) return "—";
+  if (value == null) return "n/a";
   if (name.includes("percentage points")) {
     const sign = value > 0 ? "+" : "";
     return `${sign}${value.toFixed(2)} pp`;
@@ -350,7 +403,7 @@ function formatAsset(name: string, value: number | null): string {
   return percentText(value, 1);
 }
 
-function fmt(_outcome: OutcomeStat, value: number | null): string {
-  if (value == null) return "—";
+function fmt(value: number | null): string {
+  if (value == null) return "n/a";
   return percentText(value, 1);
 }

@@ -16,6 +16,7 @@ import { scenarioImpact } from "@/lib/risk/math";
 import type { BetaRow, FactorKey, MacroCard, RiskReport, Shock } from "@/lib/risk/types";
 import { percentText } from "@/lib/risk/words";
 import type { Settings } from "@/lib/types";
+import { MoreRows } from "./fold";
 
 const FACTOR_LABEL: Record<string, string> = {
   rates: "Rates",
@@ -39,6 +40,12 @@ function toneClass(tone: MacroCard["tone"]): string {
   if (tone === "up") return "up";
   if (tone === "down") return "dn";
   return "flat";
+}
+
+function rankKind(kind: string): number {
+  if (kind === "index") return 0;
+  if (kind === "theme") return 1;
+  return 2;
 }
 
 function shortName(name: string): string {
@@ -104,6 +111,7 @@ export function RiskDesk({
 
 function WeatherCard({ report }: { report: RiskReport }) {
   const word = report.weather.label.toLowerCase();
+  const creditMissing = !cardOf(report, "credit") || cardOf(report, "credit")?.level === "Not available";
   const tiles = [
     ["oil", "Oil", "WTI, dollars a barrel"],
     ["cpi", "CPI", "Inflation"],
@@ -138,7 +146,10 @@ function WeatherCard({ report }: { report: RiskReport }) {
               <div className="tk">{name}</div>
               <div className="thint">{hint}</div>
               {missing ? (
-                <div className="missing">No figure yet</div>
+                <>
+                  <div className="missing">No figure yet</div>
+                  {id === "credit" ? <div className="tile-miss">Data did not download this run</div> : null}
+                </>
               ) : (
                 <>
                   <div className="tv">{card.level}</div>
@@ -152,17 +163,23 @@ function WeatherCard({ report }: { report: RiskReport }) {
         })}
       </div>
       <p className="source">
-        Oil: WTI futures. Inflation: BLS. Fed funds: New York Fed. Yields: US Treasury. VIX: Cboe. Dollar: ICE dollar index. World news risk: Caldara and Iacoviello. Credit spreads did not download. Figures are delayed, and CPI is from the last official report.
+        Oil: WTI futures. Inflation: BLS. Fed funds: New York Fed. Yields: US Treasury. VIX: Cboe. Dollar: ICE dollar index. World news risk: Caldara and Iacoviello.
+        {creditMissing ? " Credit spreads did not download, so they are left out of the weather call." : ""} Figures are delayed, and CPI is from the last official report.
       </p>
     </section>
   );
 }
 
 function FactorCard({ report }: { report: RiskReport }) {
+  const [more, setMore] = useState(false);
+  const indexes = report.betas.filter((row) => row.kind === "index");
+  const sectors = report.betas.filter((row) => row.kind === "sector");
+  const themes = report.betas.filter((row) => row.kind === "theme");
+  const hidden = Math.max(0, sectors.length - 4) + Math.max(0, themes.length - 4);
   const groups: { label: string; rows: BetaRow[] }[] = [
-    { label: "Market", rows: report.betas.filter((row) => row.kind === "index") },
-    { label: "Sectors", rows: report.betas.filter((row) => row.kind === "sector") },
-    { label: "Today's themes", rows: report.betas.filter((row) => row.kind === "theme") },
+    { label: "Market", rows: indexes },
+    { label: "Sectors", rows: more ? sectors : sectors.slice(0, 4) },
+    { label: "Today's themes", rows: more ? themes : themes.slice(0, 4) },
   ];
   return (
     <section className="rc-card">
@@ -224,7 +241,12 @@ function FactorCard({ report }: { report: RiskReport }) {
       {report.betas.some((row) => row.kind === "theme") ? null : (
         <p className="source">No themes passed the filters this morning, so there is no theme risk to show.</p>
       )}
-      <p className="source">Estimated from how these groups moved with free public data over the last 36 months. A dash means that series was missing.</p>
+      {hidden > 0 ? (
+        <button type="button" className="more-btn" onClick={() => setMore((value) => !value)}>
+          {more ? "Show less" : "Show more"}
+        </button>
+      ) : null}
+      <p className="source">Estimated from how these groups moved with free public data over the last 36 months. n/a means that series was missing.</p>
     </section>
   );
 }
@@ -242,7 +264,9 @@ function Chip({ beta, factor, named = false }: { beta: number | undefined; facto
 }
 
 function StressCard({ history }: { history: HistoryReport | null }) {
-  const events = (history?.events ?? []).filter((event) => event.spx != null);
+  const events = [...(history?.events ?? [])]
+    .filter((event) => event.spx != null)
+    .sort((a, b) => b.end.localeCompare(a.end));
   if (!history) {
     return (
       <section className="rc-card">
@@ -259,23 +283,47 @@ function StressCard({ history }: { history: HistoryReport | null }) {
         get back. Past results are not a promise of the future.
       </p>
       <p className="scale-note">All bars use the same scale, from 0 to an 80% move, so you can compare one shock to another.</p>
-      {events.map((event) => (
-        <article className="shock" key={event.id}>
-          <div className="shock-head">
-            <div className="shock-name">{event.name}</div>
-            <div className="shock-dates">
-              {event.start} to {event.end}
-            </div>
-          </div>
-          <Bar name="SPY" ret={event.spx} recovery={event.recoverySessions} />
-          {event.assets.map((asset) => (
-            <Bar key={asset.id} name={asset.name} ret={asset.ret} recovery={null} />
-          ))}
-          <p className="source">Markets and themes without prices for this stretch are left off. No number is filled in for them.</p>
-        </article>
-      ))}
-      <p className="source">Peak to trough moves from the free price files. Recovery is how many sessions the US market took to get back to its old high, when that is in the file.</p>
+      <MoreRows count={events.length} limit={3}>
+        {(shown) => (
+          <>
+            {events.slice(0, shown).map((event) => (
+              <ShockEvent key={event.id} event={event} />
+            ))}
+          </>
+        )}
+      </MoreRows>
+      <p className="source">
+        Markets and themes without prices for a stretch are left off. No number is filled in for them. Peak to trough moves come from the free price files. Recovery is how many sessions the US market took to get back to its old high, when that is in the file.
+      </p>
     </section>
+  );
+}
+
+function ShockEvent({ event }: { event: HistoryReport["events"][number] }) {
+  const bars = [
+    { id: "spy", name: "SPY", ret: event.spx, recovery: event.recoverySessions },
+    ...event.assets
+      .filter((asset) => asset.ret != null)
+      .map((asset) => ({ id: asset.id, name: asset.name, ret: asset.ret, recovery: null as number | null })),
+  ];
+  return (
+    <article className="shock">
+      <div className="shock-head">
+        <div className="shock-name">{event.name}</div>
+        <div className="shock-dates">
+          {event.start} to {event.end}
+        </div>
+      </div>
+      <MoreRows count={bars.length} limit={6}>
+        {(shown) => (
+          <>
+            {bars.slice(0, shown).map((bar) => (
+              <Bar key={bar.id} name={bar.name} ret={bar.ret} recovery={bar.recovery} />
+            ))}
+          </>
+        )}
+      </MoreRows>
+    </article>
   );
 }
 
@@ -325,7 +373,9 @@ function WhatIfCard({ report }: { report: RiskReport }) {
     }),
     [level, today.oil, today.y10, today.vix],
   );
-  const rows = report.betas.map((row) => ({ ...row, impact: scenarioImpact(row.betas, shock).impact }));
+  const rows = [...report.betas]
+    .sort((a, b) => rankKind(a.kind) - rankKind(b.kind))
+    .map((row) => ({ ...row, impact: scenarioImpact(row.betas, shock).impact }));
   const world =
     level.gpr >= 20 ? "Spike" : level.gpr >= 8 ? "Elevated" : "Steady";
   return (
@@ -355,16 +405,20 @@ function WhatIfCard({ report }: { report: RiskReport }) {
         <h3>Estimated move</h3>
         <span className="tag-rough">Rough estimate</span>
       </div>
-      {rows.map((row) => (
-        <div className="bar-row" key={row.id}>
-          <div className="bar-name">{row.name}</div>
-          <div className="bar-track">
-            <div className={`bar-fill ${row.impact >= 0 ? "up" : "dn"}`} style={{ width: `${stressBarWidth(row.impact)}%` }} />
-          </div>
-          <div className={`bar-pct ${row.impact >= 0 ? "up" : "dn"}`}>{percentText(row.impact, 1)}</div>
-          <div className="bar-rec" />
-        </div>
-      ))}
+      <MoreRows count={rows.length} limit={5}>
+        {(shown) =>
+          rows.slice(0, shown).map((row) => (
+            <div className="bar-row" key={row.id}>
+              <div className="bar-name">{row.name}</div>
+              <div className="bar-track">
+                <div className={`bar-fill ${row.impact >= 0 ? "up" : "dn"}`} style={{ width: `${stressBarWidth(row.impact)}%` }} />
+              </div>
+              <div className={`bar-pct ${row.impact >= 0 ? "up" : "dn"}`}>{percentText(row.impact, 1)}</div>
+              <div className="bar-rec" />
+            </div>
+          ))
+        }
+      </MoreRows>
       <p className="source">Rough linear sketch using the factor links above. Not a model of the whole market.</p>
     </section>
   );
@@ -402,7 +456,9 @@ function Slider({
 }
 
 function BadDayCard({ report }: { report: RiskReport }) {
-  const rows = report.loss.filter((row) => row.kind === "index" || row.kind === "theme" || row.kind === "sector");
+  const rows = report.loss
+    .filter((row) => row.kind === "index" || row.kind === "theme" || row.kind === "sector")
+    .sort((a, b) => rankKind(a.kind) - rankKind(b.kind));
   return (
     <section className="rc-card">
       <h2>Bad-day risk</h2>
@@ -410,31 +466,42 @@ function BadDayCard({ report }: { report: RiskReport }) {
         <strong>What this means:</strong> This is a simple estimate from recent ups and downs. It is not a promise, and
         it does not say what will happen tomorrow.
       </p>
-      {rows.map((row) => {
-        const bad = row.hist.d1_95;
-        const worse = row.hist.es1_95;
-        return (
-          <article className="badday" key={row.id}>
-            <div className="badday-name">{row.name}</div>
-            <p>
-              On a bad day (1 in 20), {row.name} could drop about {bad == null ? "an unknown amount" : `${(bad * 100).toFixed(1)}%`}. On
-              the worst of those days, about {worse == null ? "an unknown amount" : `${(worse * 100).toFixed(1)}%`}.
-            </p>
-            <div className="terms">
-              1-day 95% VaR {bad == null ? "—" : `${(bad * 100).toFixed(1)}%`} · Expected shortfall{" "}
-              {worse == null ? "—" : `${(worse * 100).toFixed(1)}%`}
-            </div>
-          </article>
-        );
-      })}
+      <MoreRows count={rows.length} limit={4}>
+        {(shown) =>
+          rows.slice(0, shown).map((row) => {
+            const bad = row.hist.d1_95;
+            const worse = row.hist.es1_95;
+            return (
+              <article className="badday" key={row.id}>
+                <div className="badday-name">{row.name}</div>
+                <p>
+                  On a bad day (1 in 20), {row.name} could drop about {bad == null ? "an unknown amount" : `${(bad * 100).toFixed(1)}%`}. On
+                  the worst of those days, about {worse == null ? "an unknown amount" : `${(worse * 100).toFixed(1)}%`}.
+                </p>
+                <div className="terms">
+                  1-day 95% VaR {bad == null ? "n/a" : `${(bad * 100).toFixed(1)}%`} · Expected shortfall{" "}
+                  {worse == null ? "n/a" : `${(worse * 100).toFixed(1)}%`}
+                </div>
+              </article>
+            );
+          })
+        }
+      </MoreRows>
       <p className="source">From recent daily moves in delayed prices, about the last three years. The small print is 1-day 95% VaR and expected shortfall.</p>
     </section>
   );
 }
 
 function HeatCard({ report }: { report: RiskReport }) {
-  const { labels, values } = report.correlation;
-  const warning = crowdingPairs(labels, values);
+  const [more, setMore] = useState(false);
+  const full = report.correlation;
+  const hasSectors = full.labels.some((label) => label.kind === "sector");
+  const keep = full.labels
+    .map((label, index) => (more || label.kind !== "sector" ? index : -1))
+    .filter((index) => index >= 0);
+  const labels = keep.map((index) => full.labels[index]);
+  const values = keep.map((index) => keep.map((col) => full.values[index][col]));
+  const warning = crowdingPairs(full.labels, full.values);
   return (
     <section className="rc-card">
       <h2>Do they move together?</h2>
@@ -467,7 +534,7 @@ function HeatCard({ report }: { report: RiskReport }) {
                   const style = value == null ? undefined : heatStyle(value);
                   return (
                     <td key={labels[col].id} className="heat-cell" style={style}>
-                      {value == null ? "—" : value.toFixed(2)}
+                      {value == null ? "n/a" : value.toFixed(2)}
                     </td>
                   );
                 })}
@@ -487,6 +554,11 @@ function HeatCard({ report }: { report: RiskReport }) {
         </div>
         <span>Move together</span>
       </div>
+      {hasSectors ? (
+        <button type="button" className="more-btn" onClick={() => setMore((value) => !value)}>
+          {more ? "Show less" : "Show more"}
+        </button>
+      ) : null}
       <p className="source">From daily prices over the last 60 sessions. {report.crowding}</p>
     </section>
   );

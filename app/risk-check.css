@@ -146,6 +146,50 @@
 .tile .tch .dn { color: var(--dn); }
 .tile .tch .flat { color: var(--mu); }
 .tile .missing { color: var(--mu); font-weight: 650; font-size: 13px; margin-top: 8px; }
+.tile .tile-miss { margin-top: 4px; font-size: 11px; font-weight: 500; color: var(--mu); line-height: 1.35; }
+
+.fold-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.fold-copy { min-width: 0; }
+.fold-btn h2 { margin: 0; }
+.fold-summary {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mu);
+  line-height: 1.4;
+}
+.fold-cue { flex: 0 0 auto; font-size: 14px; font-weight: 650; color: var(--ac); }
+.fold-body { margin-top: 8px; }
+.fold-block { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.fold-block h3 { margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--tx); }
+.more-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 8px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ac);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
 
 .factor-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-variant-numeric: tabular-nums; }
 .factor-table th { font-size: 11px; font-weight: 650; color: var(--mu); text-align: center; padding: 6px 4px; border-bottom: 1px solid var(--line); }

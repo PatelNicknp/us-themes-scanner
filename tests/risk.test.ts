@@ -170,6 +170,11 @@ describe("risk report", () => {
     expect(readWeather({ vix: 30, vixMonth: 0, curve: 0.4, credit: null, creditMonth: null, oilMonth: 0, gpr: 100, gprMonth: 0, gprAverage: 100, dollarMonth: 0 }).label).toBe("Stormy");
     expect(readWeather({ vix: 19, vixMonth: 0, curve: 0.4, credit: null, creditMonth: null, oilMonth: 0, gpr: 100, gprMonth: 0, gprAverage: 100, dollarMonth: 0 }).label).toBe("Watch");
     expect(readWeather({ vix: 13, vixMonth: 0, curve: 0.5, credit: 1, creditMonth: 0, oilMonth: 0, gpr: 100, gprMonth: 0, gprAverage: 100, dollarMonth: 0 }).label).toBe("Calm");
+    const calm = { vix: 13, vixMonth: 0, curve: 0.5, oilMonth: 0, gpr: 100, gprMonth: 0, gprAverage: 100, dollarMonth: 0 };
+    const missingCredit = readWeather({ ...calm, credit: null, creditMonth: null });
+    expect(missingCredit.label).toBe("Calm");
+    expect(missingCredit.reasons.join(" ")).not.toMatch(/credit/i);
+    expect(readWeather({ ...calm, credit: 3, creditMonth: 0.4 }).label).toBe("Stormy");
     expect(crowdingNote([{ name: "Software", betas: { market: 1 } }])).toMatch(/fewer than two/);
   });
 });
