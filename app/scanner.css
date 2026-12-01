@@ -553,6 +553,22 @@ th.num, td.num { text-align: right; }
 .liquid-row p { margin: 2px 0 0; }
 .liquid-days { margin: 0; font-weight: 720; }
 h3 { margin: 14px 0 6px; font-size: 1.05rem; }
+.history-chart { width: 100%; height: auto; background: white; border: 1px solid var(--line); border-radius: 16px; }
+.history-line { stroke: #3b6fd4; stroke-width: 1.6; }
+.history-marker { fill: #c4622d; }
+.filter-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.filter {
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 0.86rem;
+}
+.filter.on { background: #172033; color: white; border-color: #172033; }
+.event-card h3, .outcome-card h3 { margin-top: 2px; }
+.outcome-card { margin-bottom: 12px; }
 
 @media (min-width: 800px) {
   .page { width: min(1080px, calc(100% - 64px)); padding-top: 32px; }

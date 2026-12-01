@@ -1,8 +1,9 @@
 import { cookies } from "next/headers";
 import { exampleRun } from "./example";
 import { parseSettings, SETTINGS_COOKIE } from "./settings";
+import type { HistoryReport } from "./history/types";
 import type { RiskReport } from "./risk/types";
-import { readLatest, readRisk, readStatus } from "./storage";
+import { readLatest, readMarketHistory, readRisk, readStatus } from "./storage";
 import type { Run, Settings, StatusFile } from "./types";
 
 export async function loadRun(): Promise<Run> {
@@ -20,4 +21,8 @@ export async function loadStatus(): Promise<StatusFile | null> {
 
 export async function loadRisk(): Promise<RiskReport | null> {
   return readRisk();
+}
+
+export async function loadMarketHistory(): Promise<HistoryReport | null> {
+  return readMarketHistory();
 }

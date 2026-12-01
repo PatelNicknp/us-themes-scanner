@@ -136,6 +136,14 @@ export interface Settings {
   riskCorrelation: boolean;
   riskLiquidity: boolean;
   riskMacro: boolean;
+  historyCoverage: boolean;
+  historyMoves: boolean;
+  historyEvents: boolean;
+  historyPlaybook: boolean;
+  historyChart: boolean;
+  historyDaily: boolean;
+  historyUpcoming: boolean;
+  historyToday: boolean;
 }
 
 export interface StatusFile {

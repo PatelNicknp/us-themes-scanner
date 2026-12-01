@@ -17,6 +17,7 @@ import {
   shouldRunScheduled,
 } from "./schedule";
 import { pickHistoryBaseline } from "./schedule";
+import { refreshHistory } from "./history/run";
 import { refreshRisk } from "./risk/run";
 import { readHistory, readLatest, readStatus, writeHistory, writeLatest, writeStatus } from "./storage";
 import { fetchPremarket, indexFromBars } from "./yahoo";
@@ -133,6 +134,14 @@ export async function runMorningScan(options: JobOptions = {}): Promise<JobResul
       run.warnings.push(`The risk check did not refresh: ${failMessage(error)}`);
       await writeLatest(run);
       riskNote = " Risk check did not update.";
+    }
+    try {
+      await refreshHistory(run, now);
+      riskNote += " Market history updated.";
+    } catch (error) {
+      run.warnings.push(`Market history did not refresh: ${failMessage(error)}`);
+      await writeLatest(run);
+      riskNote += " Market history did not update.";
     }
     return {
       skipped: false,

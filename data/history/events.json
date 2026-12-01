@@ -1,0 +1,285 @@
+{
+  "note": "Causes are plain-language summaries of the cited page. Market moves are calculated from prices, not stored here.",
+  "events": [
+    {
+      "id": "panic-1873",
+      "name": "Panic of 1873",
+      "category": "credit/banking",
+      "start": "1873-09-01",
+      "end": "1873-12-31",
+      "cause": "A banking panic in the fall of 1873, in the railroad boom's aftermath. The stock series starts in 1871, so the Civil War itself is earlier than the data.",
+      "source": "Federal Reserve History, Banking Panics of the Gilded Age",
+      "url": "https://www.federalreservehistory.org/essays/banking-panics-of-the-gilded-age"
+    },
+    {
+      "id": "panic-1893",
+      "name": "Panic of 1893",
+      "category": "credit/banking",
+      "start": "1893-02-01",
+      "end": "1893-08-31",
+      "cause": "The 1893 banking panic, one of the Gilded Age panics.",
+      "source": "Federal Reserve History, Banking Panics of the Gilded Age",
+      "url": "https://www.federalreservehistory.org/essays/banking-panics-of-the-gilded-age"
+    },
+    {
+      "id": "panic-1907",
+      "name": "Panic of 1907",
+      "category": "credit/banking",
+      "start": "1907-10-01",
+      "end": "1907-11-30",
+      "cause": "The 1907 banking panic. It helped lead to the Federal Reserve.",
+      "source": "Federal Reserve History, The Panic of 1907",
+      "url": "https://www.federalreservehistory.org/essays/panic-of-1907"
+    },
+    {
+      "id": "ww1",
+      "name": "World War I",
+      "category": "war/geopolitics",
+      "start": "1914-07-01",
+      "end": "1918-11-11",
+      "cause": "World War I. The New York market was shut for months in 1914, so the monthly series is the record for the start of the war.",
+      "source": "Federal Reserve History, The Fed's Role During WWI",
+      "url": "https://www.federalreservehistory.org/essays/feds-role-during-wwi"
+    },
+    {
+      "id": "flu-1918",
+      "name": "1918 influenza",
+      "category": "pandemic",
+      "start": "1918-09-01",
+      "end": "1919-03-31",
+      "cause": "The 1918 influenza pandemic. It overlapped the end of World War I, so the market move is not the flu alone.",
+      "source": "CDC, 1918 pandemic",
+      "url": "https://www.cdc.gov/flu/pandemic-resources/1918-pandemic-h1n1.html"
+    },
+    {
+      "id": "crash-1929",
+      "name": "1929 crash and Depression",
+      "category": "credit/banking",
+      "start": "1929-09-01",
+      "end": "1932-06-30",
+      "cause": "The 1929 stock-market crash and the banking collapse that followed, into the Great Depression.",
+      "source": "Federal Reserve History, Stock Market Crash of 1929",
+      "url": "https://www.federalreservehistory.org/essays/stock-market-crash-of-1929"
+    },
+    {
+      "id": "smoot-hawley",
+      "name": "Smoot-Hawley tariff",
+      "category": "policy/tariff",
+      "start": "1930-06-01",
+      "end": "1930-07-31",
+      "cause": "The Smoot-Hawley tariff became law in June 1930, raising import taxes during the Depression.",
+      "source": "Federal Reserve History, Smoot-Hawley Tariff",
+      "url": "https://www.federalreservehistory.org/essays/smoot-hawley-tariff"
+    },
+    {
+      "id": "ww2",
+      "name": "World War II",
+      "category": "war/geopolitics",
+      "start": "1939-09-01",
+      "end": "1945-08-15",
+      "cause": "World War II, from the invasion of Poland to Japan's surrender.",
+      "source": "Federal Reserve History, The Fed's Role During WWII",
+      "url": "https://www.federalreservehistory.org/essays/feds-role-during-wwii"
+    },
+    {
+      "id": "korea",
+      "name": "Korean War",
+      "category": "war/geopolitics",
+      "start": "1950-06-01",
+      "end": "1953-07-31",
+      "cause": "The Korean War, from the invasion in June 1950 through the armistice.",
+      "source": "Federal Reserve History, The Korean War",
+      "url": "https://www.federalreservehistory.org/essays/korean-war"
+    },
+    {
+      "id": "recession-1969",
+      "name": "1969–70 recession",
+      "category": "inflation",
+      "start": "1969-12-01",
+      "end": "1970-11-30",
+      "cause": "The 1969–70 recession, after inflation picked up in the late 1960s.",
+      "source": "Federal Reserve History, Recession of 1969–70",
+      "url": "https://www.federalreservehistory.org/essays/recession-of-1969-70"
+    },
+    {
+      "id": "oil-1973",
+      "name": "1973 oil shock",
+      "category": "oil",
+      "start": "1973-10-01",
+      "end": "1974-03-31",
+      "cause": "The 1973–74 oil shock, after the embargo that followed the October 1973 war.",
+      "source": "Federal Reserve History, Oil Shock of 1973–74",
+      "url": "https://www.federalreservehistory.org/essays/oil-shock-of-1973-74"
+    },
+    {
+      "id": "oil-1979",
+      "name": "1979 oil shock",
+      "category": "oil",
+      "start": "1979-01-01",
+      "end": "1980-04-30",
+      "cause": "The 1979 oil shock, during the Iranian revolution and the second inflation spike of the 1970s.",
+      "source": "Federal Reserve History, Oil Shock of 1978–79",
+      "url": "https://www.federalreservehistory.org/essays/oil-shock-of-1978-79"
+    },
+    {
+      "id": "volcker",
+      "name": "Volcker rate hikes",
+      "category": "Fed/rates",
+      "start": "1979-10-01",
+      "end": "1982-11-30",
+      "cause": "Paul Volcker tightened policy to break the inflation of the 1970s. The economy went through the 1981–82 recession.",
+      "source": "Federal Reserve History, Recession of 1981–82",
+      "url": "https://www.federalreservehistory.org/essays/recession-of-1981-82"
+    },
+    {
+      "id": "crash-1987",
+      "name": "October 1987 crash",
+      "category": "other",
+      "start": "1987-10-14",
+      "end": "1987-10-19",
+      "cause": "The October 1987 crash. A one-day collapse, not a bank panic.",
+      "source": "Federal Reserve History, Stock Market Crash of 1987",
+      "url": "https://www.federalreservehistory.org/essays/stock-market-crash-of-1987"
+    },
+    {
+      "id": "gulf-1990",
+      "name": "1990 Gulf War oil shock",
+      "category": "oil",
+      "start": "1990-08-01",
+      "end": "1990-10-31",
+      "cause": "Iraq invaded Kuwait in August 1990 and oil prices jumped. The US was in the 1990–91 recession.",
+      "source": "Federal Reserve History, Recession of 1990–91",
+      "url": "https://www.federalreservehistory.org/essays/recession-of-1990-91"
+    },
+    {
+      "id": "asia-1997",
+      "name": "1997 Asian crisis",
+      "category": "credit/banking",
+      "start": "1997-07-01",
+      "end": "1997-12-31",
+      "cause": "The Asian financial crisis, as currencies and banks came under strain.",
+      "source": "Federal Reserve History, Asian Financial Crisis",
+      "url": "https://www.federalreservehistory.org/essays/asian-financial-crisis"
+    },
+    {
+      "id": "ltcm-1998",
+      "name": "LTCM, 1998",
+      "category": "credit/banking",
+      "start": "1998-08-01",
+      "end": "1998-10-31",
+      "cause": "The failure of Long-Term Capital Management and the market break around it.",
+      "source": "Federal Reserve History, LTCM",
+      "url": "https://www.federalreservehistory.org/essays/ltcm"
+    },
+    {
+      "id": "dot-com",
+      "name": "Dot-com bust",
+      "category": "valuation bubble",
+      "start": "2000-03-01",
+      "end": "2002-10-09",
+      "cause": "The dot-com bubble burst. Prices had run far ahead of earnings.",
+      "source": "Federal Reserve History, Dot-com Bubble",
+      "url": "https://www.federalreservehistory.org/essays/dot-com-bubble"
+    },
+    {
+      "id": "sept-11",
+      "name": "September 11",
+      "category": "war/geopolitics",
+      "start": "2001-09-10",
+      "end": "2001-09-21",
+      "cause": "The September 11 attacks. The stock market was closed until September 17.",
+      "source": "Federal Reserve History, September 11",
+      "url": "https://www.federalreservehistory.org/essays/september-11"
+    },
+    {
+      "id": "gfc-2008",
+      "name": "2008 financial crisis",
+      "category": "credit/banking",
+      "start": "2007-10-09",
+      "end": "2009-03-09",
+      "cause": "The global financial crisis, from the housing bust through the March 2009 low.",
+      "source": "Federal Reserve History, The Great Recession",
+      "url": "https://www.federalreservehistory.org/essays/great-recession-of-200709"
+    },
+    {
+      "id": "euro-2010",
+      "name": "Euro area debt crisis",
+      "category": "credit/banking",
+      "start": "2010-04-01",
+      "end": "2012-07-31",
+      "cause": "The euro area debt crisis, as Greece and other sovereigns came under strain.",
+      "source": "Federal Reserve History, European Debt Crisis",
+      "url": "https://www.federalreservehistory.org/essays/european-debt-crisis"
+    },
+    {
+      "id": "covid-2020",
+      "name": "2020 COVID crash",
+      "category": "pandemic",
+      "start": "2020-02-19",
+      "end": "2020-03-23",
+      "cause": "The COVID-19 crash, from the February peak to the March low.",
+      "source": "Federal Reserve History, COVID-19 Pandemic",
+      "url": "https://www.federalreservehistory.org/essays/covid-19-pandemic"
+    },
+    {
+      "id": "fed-2022",
+      "name": "2022 Fed hikes",
+      "category": "Fed/rates",
+      "start": "2022-03-16",
+      "end": "2022-10-14",
+      "cause": "The Fed started raising rates on March 16, 2022, after inflation jumped.",
+      "source": "Federal Reserve, March 16, 2022 FOMC statement",
+      "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20220316a.htm"
+    },
+    {
+      "id": "ukraine-2022",
+      "name": "2022 Ukraine invasion",
+      "category": "war/geopolitics",
+      "start": "2022-02-01",
+      "end": "2022-03-08",
+      "cause": "Russia's invasion of Ukraine in February 2022, and the oil spike that came with it.",
+      "source": "Caldara and Iacoviello geopolitical risk index",
+      "url": "https://www.matteoiacoviello.com/gpr.htm"
+    },
+    {
+      "id": "svb-2023",
+      "name": "2023 SVB week",
+      "category": "credit/banking",
+      "start": "2023-03-08",
+      "end": "2023-03-13",
+      "cause": "Silicon Valley Bank failed. The Fed announced a funding backstop on March 12, 2023.",
+      "source": "Federal Reserve, March 12, 2023 press release",
+      "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20230312a.htm"
+    },
+    {
+      "id": "election-2016",
+      "name": "2016 election day",
+      "category": "other",
+      "start": "2016-11-08",
+      "end": "2016-11-09",
+      "cause": "US presidential election day. The table is the market's move, not a claim about the result.",
+      "source": "2 USC 7, election day",
+      "url": "https://www.law.cornell.edu/uscode/text/2/7"
+    },
+    {
+      "id": "election-2020",
+      "name": "2020 election day",
+      "category": "other",
+      "start": "2020-11-03",
+      "end": "2020-11-04",
+      "cause": "US presidential election day. The table is the market's move, not a claim about the result.",
+      "source": "2 USC 7, election day",
+      "url": "https://www.law.cornell.edu/uscode/text/2/7"
+    },
+    {
+      "id": "election-2024",
+      "name": "2024 election day",
+      "category": "other",
+      "start": "2024-11-05",
+      "end": "2024-11-06",
+      "cause": "US presidential election day. The table is the market's move, not a claim about the result.",
+      "source": "2 USC 7, election day",
+      "url": "https://www.law.cornell.edu/uscode/text/2/7"
+    }
+  ]
+}

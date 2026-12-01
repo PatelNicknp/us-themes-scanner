@@ -128,25 +128,30 @@ export function readWorkbookStream(buf: Buffer): Buffer {
   throw new Error("The geopolitical risk workbook had no sheet.");
 }
 
-/** Monthly GPR index from the Caldara–Iacoviello workbook. Column A is the month, column B is GPR. */
+/**
+ * Monthly GPR index from the Caldara–Iacoviello workbook.
+ * Column A is the month, column B is GPR, and column E (GPRH) fills the years before GPR itself starts.
+ */
 export function parseGprWorkbook(buf: Buffer): Point[] {
   const cells = readBiffNumbers(readWorkbookStream(buf));
-  const byRow = new Map<number, { month?: number; gpr?: number }>();
+  const byRow = new Map<number, { month?: number; gpr?: number; historical?: number }>();
   for (const [key, value] of cells) {
     const [rowText, colText] = key.split(":");
     const row = Number(rowText);
     const col = Number(colText);
-    if (col !== 0 && col !== 1) continue;
+    if (col !== 0 && col !== 1 && col !== 4) continue;
     const cell = byRow.get(row) ?? {};
     if (col === 0) cell.month = value;
-    else cell.gpr = value;
+    else if (col === 1) cell.gpr = value;
+    else cell.historical = value;
     byRow.set(row, cell);
   }
   const points: Point[] = [];
   for (const cell of byRow.values()) {
-    if (cell.month == null || cell.gpr == null) continue;
-    if (cell.month < 20_000 || cell.month > 80_000 || !Number.isFinite(cell.gpr)) continue;
-    points.push({ date: excelSerialToIso(cell.month), value: cell.gpr });
+    const level = cell.gpr ?? cell.historical;
+    if (cell.month == null || level == null) continue;
+    if (cell.month < 1 || cell.month > 80_000 || !Number.isFinite(level)) continue;
+    points.push({ date: excelSerialToIso(cell.month), value: level });
   }
   points.sort((a, b) => a.date.localeCompare(b.date));
   if (points.length < 24) throw new Error("The geopolitical risk file did not include a usable history.");

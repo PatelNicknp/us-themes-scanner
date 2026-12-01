@@ -89,6 +89,12 @@ The checks cover the US market (SPY), the Nasdaq 100 (QQQ), small caps (IWM), th
 
 Loss estimates use past daily moves and a simple seeded model. The sliders multiply those factor fits by the move you pick. Neither one is a forecast.
 
+## Market history
+
+The same Risk check page has a market-history section. It uses free data only: Shiller's monthly US stock file from 1871, daily S&P prices where Yahoo has them, NBER recession dates, EIA oil, the geopolitical risk index, and the Jorda-Schularick-Taylor country file from 1870. Named events carry a source link. The percent moves are calculated here, not typed in.
+
+`npm run history` rebuilds it. The morning scan does too.
+
 A pullback badge means the stock peaked 3 to 7 sessions ago and is back near its 9 EMA, its 21 EMA, or the average price since that peak. Extended means it is still at the highs, well above those averages.
 
 ## The weekday clock

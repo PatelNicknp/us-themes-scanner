@@ -6,6 +6,8 @@ import type { FactorKey, HorizonLoss, RiskReport, Shock } from "@/lib/risk/types
 import { FACTOR_KEYS } from "@/lib/risk/types";
 import { anyRiskOn } from "@/lib/settings";
 import type { Run, Settings } from "@/lib/types";
+import type { HistoryReport } from "@/lib/history/types";
+import { HistoryPanel } from "./history-panel";
 import { betaSentence, formatDays, lossText, money, percentText, shockSummary } from "@/lib/risk/words";
 import { Button } from "@/components/ui/button";
 import { Footer, Header } from "./chrome";
@@ -29,10 +31,12 @@ export function RiskScreen({
   run,
   initialSettings,
   report,
+  history = null,
 }: {
   run: Run;
   initialSettings: Settings;
   report: RiskReport | null;
+  history?: HistoryReport | null;
 }) {
   const { settings } = useSettings(initialSettings);
   const on = anyRiskOn(settings);
@@ -50,27 +54,38 @@ export function RiskScreen({
       ) : !on ? (
         <div className="card empty">Every risk check is turned off. Turn one on in Settings.</div>
       ) : (
-        <RiskBody report={report} settings={settings} />
+        <RiskBody report={report} settings={settings} history={history} />
       )}
+      {report ? null : <HistoryPanel report={history} settings={settings} />}
       <Footer example={run.example} />
     </main>
   );
 }
 
-function RiskBody({ report, settings }: { report: RiskReport; settings: Settings }) {
+function RiskBody({
+  report,
+  settings,
+  history,
+}: {
+  report: RiskReport;
+  settings: Settings;
+  history: HistoryReport | null;
+}) {
   const factors = FACTOR_KEYS.filter((key) => report.factors.includes(key));
   return (
     <>
       {report.warnings.length ? <p className="note">{report.warnings.join(" ")}</p> : null}
       <p className="quiet">Prices through {pretty(report.asOf)}. US stocks only. Research, not a forecast.</p>
 
-      {settings.riskMacro ? <MacroSection report={report} /> : null}
+      {settings.riskMacro ? <MacroSection report={report} historyNote={history?.links.weather ?? null} /> : null}
       {settings.riskFactors ? <FactorSection report={report} factors={factors} /> : null}
       {settings.riskStress ? <StressSection report={report} /> : null}
-      {settings.riskScenarios ? <ScenarioSection report={report} /> : null}
+      {settings.riskScenarios ? <ScenarioSection report={report} history={history} /> : null}
       {settings.riskVar ? <LossSection report={report} /> : null}
       {settings.riskCorrelation ? <CorrSection report={report} /> : null}
       {settings.riskLiquidity ? <LiquiditySection report={report} /> : null}
+
+      <HistoryPanel report={history} settings={settings} />
 
       <details className="words">
         <summary>Where these numbers come from</summary>
@@ -84,7 +99,7 @@ function RiskBody({ report, settings }: { report: RiskReport; settings: Settings
   );
 }
 
-function MacroSection({ report }: { report: RiskReport }) {
+function MacroSection({ report, historyNote }: { report: RiskReport; historyNote: string | null }) {
   return (
     <section className="block" data-risk-section="macro">
       <h2>Macro dashboard</h2>
@@ -93,6 +108,7 @@ function MacroSection({ report }: { report: RiskReport }) {
         {report.weather.reasons.map((reason) => (
           <li key={reason}>{reason}</li>
         ))}
+        {historyNote ? <li>{historyNote}</li> : null}
       </ul>
       <div className="macro-grid">
         {report.macro.map((card) => (
@@ -217,7 +233,7 @@ function StressSection({ report }: { report: RiskReport }) {
   );
 }
 
-function ScenarioSection({ report }: { report: RiskReport }) {
+function ScenarioSection({ report, history }: { report: RiskReport; history: HistoryReport | null }) {
   const [shock, setShock] = useState<Shock>(ZERO);
   const summary = shockSummary(shock);
   const rows = useMemo(
@@ -260,6 +276,15 @@ function ScenarioSection({ report }: { report: RiskReport }) {
         <Button type="button" variant="outline" size="sm" onClick={() => setShock(ZERO)}>
           Reset sliders
         </Button>
+        {history ? (
+          <div className="stack">
+            {shock.oil && history.links.oil ? <p className="quiet">{history.links.oil}</p> : null}
+            {shock.inflation && history.links.inflation ? <p className="quiet">{history.links.inflation}</p> : null}
+            {(shock.fed || shock.rates) && history.links.fed ? <p className="quiet">{history.links.fed}</p> : null}
+            {shock.gpr && history.links.gpr ? <p className="quiet">{history.links.gpr}</p> : null}
+            {shock.vix && history.links.vix ? <p className="quiet">{history.links.vix}</p> : null}
+          </div>
+        ) : null}
       </div>
       {summary ? <p className="note">Sketch for {summary}.</p> : <p className="quiet">Move a slider to see the estimate.</p>}
       <div className="scroll">

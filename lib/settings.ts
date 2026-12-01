@@ -16,6 +16,14 @@ export const defaultSettings: Settings = {
   riskCorrelation: true,
   riskLiquidity: true,
   riskMacro: true,
+  historyCoverage: true,
+  historyMoves: true,
+  historyEvents: true,
+  historyPlaybook: true,
+  historyChart: true,
+  historyDaily: true,
+  historyUpcoming: true,
+  historyToday: true,
 };
 
 export function anyRiskOn(settings: Settings): boolean {
@@ -26,7 +34,15 @@ export function anyRiskOn(settings: Settings): boolean {
     settings.riskVar ||
     settings.riskCorrelation ||
     settings.riskLiquidity ||
-    settings.riskMacro
+    settings.riskMacro ||
+    settings.historyCoverage ||
+    settings.historyMoves ||
+    settings.historyEvents ||
+    settings.historyPlaybook ||
+    settings.historyChart ||
+    settings.historyDaily ||
+    settings.historyUpcoming ||
+    settings.historyToday
   );
 }
 
@@ -147,5 +163,53 @@ export const SWITCHES: { key: keyof Settings; group: string; title: string; body
     group: "Risk check",
     title: "Macro dashboard",
     body: "Oil, inflation, the Fed, the yield curve, credit, the VIX, the dollar, and geopolitical risk, plus a Calm, Watch, or Stormy reading.",
+  },
+  {
+    key: "historyCoverage",
+    group: "Market history",
+    title: "What data we have",
+    body: "Which years each free dataset covers, and what has no free source.",
+  },
+  {
+    key: "historyMoves",
+    group: "Market history",
+    title: "Bears, corrections, and crash days",
+    body: "Every 20% bear, 10% correction, 5% crash day, and 20% bull in the S&P history.",
+  },
+  {
+    key: "historyChart",
+    group: "Market history",
+    title: "Long chart",
+    body: "A chart from 1871 with the named events marked.",
+  },
+  {
+    key: "historyEvents",
+    group: "Market history",
+    title: "Event catalog",
+    body: "The cause of each named move, in plain words, with the source.",
+  },
+  {
+    key: "historyPlaybook",
+    group: "Market history",
+    title: "How the market usually reacts",
+    body: "The median and worst move for each kind of cause, and what held up.",
+  },
+  {
+    key: "historyDaily",
+    group: "Market history",
+    title: "Day-by-day reactions",
+    body: "How the market moved on Fed days, oil-shock days, elections, and CPI months.",
+  },
+  {
+    key: "historyUpcoming",
+    group: "Market history",
+    title: "Upcoming",
+    body: "Scheduled events in the next two weeks, and how similar days have gone.",
+  },
+  {
+    key: "historyToday",
+    group: "Market history",
+    title: "Why the market moved",
+    body: "Tags the latest session with the events that landed on that day.",
   },
 ];
