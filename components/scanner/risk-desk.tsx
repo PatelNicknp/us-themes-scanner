@@ -6,6 +6,8 @@ import {
   FACTOR_COLUMNS,
   PAST_SHOCKS,
   WHATIF_EXAMPLE,
+  estimateLabel,
+  weakCreditNote,
   crowdingPairs,
   factorChip,
   heatStyle,
@@ -282,7 +284,6 @@ function FactorCard({ report, settings }: { report: RiskReport; settings: Settin
         <strong>What this means:</strong> High means this group usually moves a lot when that thing jumps. An up arrow
         means they often move the same way. A down arrow means they often move the opposite way.
       </p>
-      <div className="factor-scroll">
       <table className="factor-table">
         <thead>
           <tr>
@@ -299,22 +300,31 @@ function FactorCard({ report, settings }: { report: RiskReport; settings: Settin
                   <tr className="group" key={group.label}>
                     <td colSpan={columns.length + 1}>{group.label}</td>
                   </tr>,
-                  ...group.rows.map((row) => (
-                    <tr key={row.id}>
-                      <td className="name">{cardName(row.name)}</td>
-                      {columns.map((col) => (
-                        <td key={col.key}>
-                          <Chip beta={row.betas[col.key]} factor={col.key} />
-                        </td>
-                      ))}
-                    </tr>
-                  )),
+                  ...group.rows.flatMap((row) => {
+                    const note = row.id === "biotech" ? weakCreditNote(row.betas.credit, row.links?.credit) : null;
+                    return [
+                      <tr key={row.id}>
+                        <td className="name">{cardName(row.name)}</td>
+                        {columns.map((col) => (
+                          <td key={col.key}>
+                            <Chip beta={row.betas[col.key]} factor={col.key} link={row.links?.[col.key]} />
+                          </td>
+                        ))}
+                      </tr>,
+                      note ? (
+                        <tr key={`${row.id}-note`}>
+                          <td className="weak-link" colSpan={columns.length + 1}>
+                            {note}
+                          </td>
+                        </tr>
+                      ) : null,
+                    ];
+                  }),
                 ]
               : [],
           )}
         </tbody>
       </table>
-      </div>
       <div className="factor-stack">
         {groups.map((group) =>
           group.rows.length ? (
@@ -325,9 +335,12 @@ function FactorCard({ report, settings }: { report: RiskReport; settings: Settin
                   <div className="frow-name">{cardName(row.name)}</div>
                   <div className="frow-chips">
                     {columns.map((col) => (
-                      <Chip key={col.key} beta={row.betas[col.key]} factor={col.key} named />
+                      <Chip key={col.key} beta={row.betas[col.key]} factor={col.key} link={row.links?.[col.key]} named />
                     ))}
                   </div>
+                  {row.id === "biotech" && weakCreditNote(row.betas.credit, row.links?.credit) ? (
+                    <p className="weak-link">{weakCreditNote(row.betas.credit, row.links?.credit)}</p>
+                  ) : null}
                 </div>
               ))}
             </div>
@@ -348,8 +361,8 @@ function FactorCard({ report, settings }: { report: RiskReport; settings: Settin
   );
 }
 
-function Chip({ beta, factor, named = false }: { beta: number | undefined; factor: FactorKey; named?: boolean }) {
-  const chip = factorChip(factor, beta);
+function Chip({ beta, factor, link, named = false }: { beta: number | undefined; factor: FactorKey; link?: number; named?: boolean }) {
+  const chip = factorChip(factor, beta, link);
   if (!chip) return <span className="fchip low">{named ? `${FACTOR_LABEL[factor]} ` : ""}-</span>;
   return (
     <span className={`fchip ${chip.level}`}>
@@ -545,8 +558,8 @@ function WhatIfCard({ report, settings }: { report: RiskReport; settings: Settin
               <div className="bar-track">
                 <div className={`bar-fill ${row.impact >= 0 ? "up" : "dn"}`} style={{ width: `${stressBarWidth(row.impact)}%` }} />
               </div>
-          <div className={`bar-pct ${row.impact >= 0 ? "up" : "dn"}`}>{percentText(row.impact, 1)}</div>
-          <div className="bar-rec">{row.capped ? "capped" : ""}</div>
+          <div className={`bar-pct ${row.impact >= 0 ? "up" : "dn"}`}>{estimateLabel(row.impact, row.capped)}</div>
+          <div className="bar-rec" />
             </div>
           ))
         }

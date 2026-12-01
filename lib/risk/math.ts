@@ -223,11 +223,31 @@ export function daysToExit(
   return position / (participation * dollarVolume);
 }
 
-/** One-factor slope. A negative VIX beta means the group falls when the VIX jumps. */
-export function simpleBeta(y: number[], x: number[]): number | null {
+/** One-factor slope and correlation. A negative VIX beta means the group falls when the VIX jumps. */
+export function simpleLink(y: number[], x: number[]): { slope: number; r: number } | null {
   if (y.length !== x.length || y.length < 8) return null;
   const fit = ols(y, x.map((value) => [value]));
-  return fit ? fit.beta[0] : null;
+  if (!fit) return null;
+  const n = y.length;
+  const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / n;
+  const my = mean(y);
+  const mx = mean(x);
+  let num = 0;
+  let dy = 0;
+  let dx = 0;
+  for (let i = 0; i < n; i++) {
+    const a = y[i] - my;
+    const b = x[i] - mx;
+    num += a * b;
+    dy += a * a;
+    dx += b * b;
+  }
+  const r = dy > 0 && dx > 0 ? num / Math.sqrt(dy * dx) : 0;
+  return { slope: fit.beta[0], r };
+}
+
+export function simpleBeta(y: number[], x: number[]): number | null {
+  return simpleLink(y, x)?.slope ?? null;
 }
 
 export function scenarioImpact(

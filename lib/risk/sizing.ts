@@ -31,7 +31,7 @@ export function sizeFor(weather: Weather["label"], health: HealthLabel | null): 
   if (steppedDown) index += 1;
   const row = SIZE_TABLE[ORDER[index]];
   const stepBit = steppedDown ? ` Weather is ${weather} (${weatherWord.toLowerCase()}), and weak market health steps it down one more.` : ` Weather is ${weather}.`;
-  const risk = row.fraction === 0 ? "Sit the day out." : `risk about ${row.riskPct}% of your account per trade`;
+  const risk = row.fraction === 0 ? "Sit the day out." : `Risk about ${row.riskPct}% of your account per trade`;
   return {
     word: row.word,
     fraction: row.fraction,

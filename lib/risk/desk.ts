@@ -93,14 +93,28 @@ function cuts(key: FactorKey): [number, number] {
   return [2, 8];
 }
 
-export function factorChip(key: FactorKey, beta: number | undefined): FactorChip | null {
+export function factorChip(key: FactorKey, beta: number | undefined, link?: number | null): FactorChip | null {
   if (!DISPLAY.includes(key) || beta == null || !Number.isFinite(beta)) return null;
-  const mag = magnitude(key, beta);
-  const [low, high] = cuts(key);
+  const linked = link != null && Number.isFinite(link) && (key === "vix" || key === "credit");
+  const mag = linked ? Math.abs(link) : magnitude(key, beta);
+  const [low, high] = linked ? [0.08, 0.4] : cuts(key);
   const level = mag < low ? "low" : mag < high ? "some" : "high";
   const arrow = level === "low" || Math.abs(beta) < 1e-6 ? "" : beta > 0 ? "↑" : "↓";
   const word = level === "low" ? "Low" : level === "some" ? "Some" : "High";
   return { level, arrow, word };
+}
+
+/** Shown under Biotech when credit stress points up and the correlation is not strong. */
+export function weakCreditNote(beta: number | undefined, link?: number | null): string | null {
+  const chip = factorChip("credit", beta, link);
+  if (!chip || chip.arrow !== "↑" || chip.word === "High") return null;
+  return "Biotech has tended to rise when bond stress rose. This link is weak.";
+}
+
+export function estimateLabel(impact: number, capped: boolean): string {
+  if (capped) return impact >= 0 ? "+15% or more" : "-15% or more";
+  const sign = impact > 0 ? "+" : "";
+  return `${sign}${(impact * 100).toFixed(1)}%`;
 }
 
 export function heatStyle(value: number): { background: string; color: string } {

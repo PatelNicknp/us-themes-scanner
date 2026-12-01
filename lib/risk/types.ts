@@ -70,6 +70,8 @@ export interface BetaRow {
   kind: BasketKind;
   months: number;
   betas: Partial<Record<FactorKey, number>>;
+  /** Absolute correlation for VIX and credit stress. The chip uses this, not the raw slope. */
+  links?: Partial<Record<FactorKey, number>>;
 }
 
 export interface StressCell {

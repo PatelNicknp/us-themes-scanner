@@ -11,7 +11,9 @@ import { seasonality } from "../lib/risk/season";
 import { sizeFor } from "../lib/risk/sizing";
 import { HEAT_CONFIG, themeHeatReading } from "../lib/risk/theme-heat";
 import { buildReadings } from "../lib/risk/track";
-import { factorChip, scenarioEstimate, whatIfShock, FACTOR_COLUMNS } from "../lib/risk/desk";
+import { factorChip, scenarioEstimate, whatIfShock, FACTOR_COLUMNS, estimateLabel, weakCreditNote } from "../lib/risk/desk";
+import { eventPhrase, thisWeekBanner } from "../lib/risk/calendar";
+import { releaseDayLine } from "../lib/risk/reactions";
 import { scenarioImpact } from "../lib/risk/math";
 import { weekSlot } from "../lib/risk/calendar";
 
@@ -96,6 +98,50 @@ describe("factor signs", () => {
     expect(factorChip("vix", -0.01)?.arrow).toBe("↓");
     expect(factorChip("credit", -0.05)?.arrow).toBe("↓");
     expect(factorChip("vix", 0.01)?.arrow).toBe("↑");
+    expect(factorChip("credit", 0.89, 0.22)?.word).toBe("Some");
+    expect(factorChip("credit", 0.89, 0.22)?.arrow).toBe("↑");
+    expect(weakCreditNote(0.89, 0.22)).toMatch(/This link is weak/);
+    expect(weakCreditNote(-0.6, -0.5)).toBeNull();
+  });
+});
+
+describe("clean event names", () => {
+  it("turns the jobs release into a short name and a this-week banner", () => {
+    expect(eventPhrase("jobs", "Jobs report, November 2026")).toBe("November jobs report");
+    const events = [
+      { date: "2026-12-02", name: "CRM earnings", kind: "earnings", source: "", typical: null },
+      { date: "2026-12-04", name: "Jobs report, November 2026", kind: "jobs", source: "", typical: null },
+    ];
+    expect(thisWeekBanner(events, "2026-11-30")).toBe("Big news this week: jobs report on Fri, Dec 4.");
+  });
+});
+
+describe("release day reactions", () => {
+  it("does not treat a CPI month return as a release-day move", () => {
+    const outcomes = [
+      {
+        id: "cpi-close",
+        type: "CPI",
+        outcome: "CPI close to the recent pace",
+        n: 582,
+        horizons: [
+          { id: "day" as const, label: "That day", sessions: 0, median: null, average: null, hitRate: null, worst: null, best: null, n: 0 },
+          { id: "month" as const, label: "That month", sessions: 21, median: 0.0089, average: 0.01, hitRate: 0.61, worst: -0.2, best: 0.2, n: 582 },
+        ],
+        others: [],
+      },
+    ];
+    expect(releaseDayLine("cpi", outcomes)).toBeNull();
+    expect(releaseDayLine("jobs", outcomes)).toBeNull();
+    expect(releaseDayLine("claims", outcomes)).toBeNull();
+  });
+});
+
+describe("capped what-if label", () => {
+  it("says or more when the estimate hits the cap", () => {
+    expect(estimateLabel(-0.15, true)).toBe("-15% or more");
+    expect(estimateLabel(0.15, true)).toBe("+15% or more");
+    expect(estimateLabel(-0.064, false)).toBe("-6.4%");
   });
 });
 
@@ -123,7 +169,9 @@ describe("trade size", () => {
     expect(sizeFor("Watch", "Weak").word).toBe("Quarter");
     expect(sizeFor("Stormy", "Weak").word).toBe("Sit out");
     expect(sizeFor("Stormy", "Healthy").word).toBe("Quarter");
-    expect(sizeFor("Watch", "Weak").line).toMatch(/0\.25% of your account per trade/);
+    expect(sizeFor("Watch", "Weak").line).toBe(
+      "Size: Quarter (about 25% of normal). Weather is Watch (half), and weak market health steps it down one more. Risk about 0.25% of your account per trade",
+    );
   });
 });
 

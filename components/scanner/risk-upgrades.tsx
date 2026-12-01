@@ -1,8 +1,9 @@
 "use client";
 
 import type { HistoryReport } from "@/lib/history/types";
-import { plainDate, plainDay } from "@/lib/risk/desk";
-import { bigNewsDays, weekSlot } from "@/lib/risk/calendar";
+import { plainDay } from "@/lib/risk/desk";
+import { eventPhrase, thisWeekBanner, weekSlot } from "@/lib/risk/calendar";
+import { releaseDayLine } from "@/lib/risk/reactions";
 import type { RiskReport } from "@/lib/risk/types";
 import { morningLines } from "@/lib/risk/brief";
 import { percentText } from "@/lib/risk/words";
@@ -36,16 +37,7 @@ function weekWord(date: string, today: string): string {
 
 function typicalMove(kind: string, history: HistoryReport | null): string | null {
   if (!history) return null;
-  const row =
-    kind === "cpi"
-      ? history.outcomes.find((item) => /cpi/i.test(item.id) || /cpi/i.test(item.type))
-      : kind === "fomc"
-        ? history.outcomes.find((item) => /fed/i.test(item.type) && /hold|as expected/i.test(item.outcome))
-        : null;
-  const horizon = row?.horizons.find((item) => item.median != null && item.n > 0);
-  if (!row || !horizon || horizon.median == null) return null;
-  if (kind === "fomc") return `In ${horizon.n} past Fed days, the S&P's middle move was about ${percentText(horizon.median, 0).replace("%", "") === "0" || Math.abs(horizon.median) < 0.005 ? "0%" : percentText(horizon.median, 1)}.`;
-  return `In ${horizon.n} past cases, the S&P's middle move was ${percentText(horizon.median, 1)}.`;
+  return releaseDayLine(kind, history.outcomes);
 }
 
 export function MorningBrief({
@@ -61,7 +53,6 @@ export function MorningBrief({
 }) {
   if (!settings["feature.risk_brief"]) return null;
   const events = report.calendar ?? [];
-  const failed = (report.calendarGaps ?? []).some((gap) => /did not|didn.t|not answer/i.test(gap));
   const upcoming = [...events].filter((event) => event.date >= report.asOf).sort((a, b) => a.date.localeCompare(b.date));
   const next = upcoming.find((event) => /jobs|cpi|fomc/.test(event.kind)) ?? upcoming[0];
   const hot = (report.themeHeat ?? []).filter((row) => row.tooHot).map((row) => row.theme);
@@ -71,10 +62,8 @@ export function MorningBrief({
     settings["feature.risk_sizing"] && report.sizing ? report.sizing.line : null,
     settings["feature.risk_calendar"]
       ? next
-        ? `Next big event: ${next.name} ${plainDay(next.date)} (${weekWord(next.date, report.asOf)}).${failed ? " Some calendars didn't load." : ""}`
-        : failed
-          ? "Next big event: Some calendars didn't load."
-          : "Next big event: nothing scheduled in the next two weeks."
+        ? `Next big event: ${eventPhrase(next.kind, next.name)}, ${plainDay(next.date)} (${weekWord(next.date, report.asOf)}).`
+        : "Next big event: nothing scheduled in the next two weeks."
       : null,
     `Themes: ${themes.slice(0, 3).join(", ") || "none"}.${settings["feature.risk_crowding"] && hot.length ? ` Too hot: ${hot.join(", ")}.` : ""}`,
     settings["feature.risk_breadth"] && report.breadth
@@ -113,7 +102,7 @@ export function UpgradeCards({
   settings: Settings;
   group: "open" | "themes" | "mood";
 }) {
-  const heavy = bigNewsDays(report.calendar ?? []);
+  const banner = thisWeekBanner(report.calendar ?? [], report.asOf);
   return (
     <>
       {group === "themes" && settings["feature.risk_leaders"] && report.leaders?.length ? (
@@ -157,14 +146,12 @@ export function UpgradeCards({
           <p className="means">
             <strong>What this means:</strong> These are scheduled US releases and earnings for the theme leaders. A heavy day can move the whole market, not just one stock.
           </p>
-          {heavy.some((date) => weekSlot(date, report.asOf) === "this" || weekSlot(date, report.asOf) === "today") ? (
-            <div className="note-bar">Big news this week.</div>
-          ) : null}
+          {banner ? <div className="note-bar">{banner}</div> : null}
           {groupedEvents(report.calendar ?? []).map((row) => (
             <article key={row.kind} className="badday">
               <div className="badday-name">{row.title}</div>
               <p className="plain">
-                {row.dates.map((date) => `${plainDate(date)} (${weekWord(date, report.asOf)})`).join(", ")}
+                {row.dates.map((date) => `${plainDay(date)} (${weekWord(date, report.asOf)})`).join(", ")}
               </p>
               {typicalMove(row.kind, history) ? <p className="plain">{typicalMove(row.kind, history)}</p> : null}
             </article>

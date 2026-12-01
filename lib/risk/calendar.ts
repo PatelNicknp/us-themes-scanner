@@ -1,3 +1,5 @@
+import { plainDay } from "./desk";
+
 const MONTHS: Record<string, number> = {
   jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
 };
@@ -100,4 +102,30 @@ export function bigNewsDays(events: CalendarEvent[]): string[] {
   return [...counts.entries()]
     .filter(([date, count]) => count >= 2 || events.some((event) => event.date === date && /fomc|cpi|jobs/i.test(event.kind)))
     .map(([date]) => date);
+}
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** "Jobs report, November 2026" becomes "November jobs report". */
+export function eventPhrase(kind: string, name: string): string {
+  const month = name.match(new RegExp(`\\b(${MONTH_NAMES.join("|")})\\b`, "i"))?.[1];
+  const titled = month ? month[0].toUpperCase() + month.slice(1).toLowerCase() : "";
+  if (kind === "jobs") return titled ? `${titled} jobs report` : "Jobs report";
+  if (kind === "cpi") return titled ? `${titled} CPI` : "CPI";
+  if (kind === "fomc") return "Fed decision";
+  if (kind === "claims") return "Jobless claims";
+  return name.replace(/,\s*\d{4}/, "").trim();
+}
+
+/** The one heavy release to name in the this-week banner. */
+export function thisWeekBanner(events: CalendarEvent[], today: string): string | null {
+  const event = events
+    .filter((item) => {
+      const slot = weekSlot(item.date, today);
+      return (slot === "this" || slot === "today") && /jobs|cpi|fomc/.test(item.kind);
+    })
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  if (!event) return null;
+  const name = event.kind === "jobs" ? "jobs report" : event.kind === "cpi" ? "CPI" : "Fed decision";
+  return `Big news this week: ${name} on ${plainDay(event.date)}.`;
 }
