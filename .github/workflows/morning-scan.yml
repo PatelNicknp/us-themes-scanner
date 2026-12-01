@@ -1,16 +1,30 @@
 name: Morning scans
 
-# Weekday clocks for the live scanner. Pacific time moves an hour with daylight
-# saving, and cron is UTC, so each job is listed twice. The scripts check the
-# real Pacific clock and skip the slot that is not 5:30 AM or 6:45 AM.
-# After the scan, the static page is published to the public site repo.
+# Weekday clocks. Pacific time moves an hour with daylight saving, and cron is
+# UTC, so each Pacific half hour is listed at both UTC hours. The scan script
+# keeps 5:30 AM through 1:30 PM Pacific and skips the other hour. A second
+# start in the same Pacific hour does not scan again.
+# The open check stays at 6:45 AM Pacific, after the 6:30 AM open. That tick
+# does not run another scan.
+# After a scan or the open check, the static page is published.
 
 on:
   schedule:
-    # 5:30 AM Pacific. Daylight time is UTC-7, standard time is UTC-8.
+    # 5:30 AM through 1:30 PM Pacific.
+    # Standard time (UTC-8): 13:30 through 21:30 UTC.
+    # Daylight time (UTC-7): 12:30 through 20:30 UTC.
     - cron: "30 12 * * 1-5"
     - cron: "30 13 * * 1-5"
-    # 6:45 AM Pacific, a little after the US open.
+    - cron: "30 14 * * 1-5"
+    - cron: "30 15 * * 1-5"
+    - cron: "30 16 * * 1-5"
+    - cron: "30 17 * * 1-5"
+    - cron: "30 18 * * 1-5"
+    - cron: "30 19 * * 1-5"
+    - cron: "30 20 * * 1-5"
+    - cron: "30 21 * * 1-5"
+    # 6:45 AM Pacific open check.
+    # Daylight time is 13:45 UTC. Standard time is 14:45 UTC.
     - cron: "45 13 * * 1-5"
     - cron: "45 14 * * 1-5"
   workflow_dispatch:
