@@ -1,0 +1,173 @@
+export const FACTOR_KEYS = [
+  "market",
+  "oil",
+  "rates",
+  "fed",
+  "inflation",
+  "dollar",
+  "credit",
+  "vix",
+  "gpr",
+] as const;
+
+export type FactorKey = (typeof FACTOR_KEYS)[number];
+
+export type BasketKind = "index" | "sector" | "theme";
+
+export interface Point {
+  date: string;
+  value: number;
+}
+
+export interface BasketInput {
+  id: string;
+  name: string;
+  kind: BasketKind;
+  symbols: string[];
+}
+
+export interface MacroSeries {
+  oil: Point[];
+  cpi: Point[];
+  fed: Point[];
+  y10: Point[];
+  y2: Point[];
+  dollar: Point[];
+  credit: Point[];
+  vix: Point[];
+  gpr: Point[];
+}
+
+export interface RiskSource {
+  name: string;
+  detail: string;
+}
+
+export interface LiquidityInput {
+  symbol: string;
+  name: string;
+  theme: string;
+  dollarVolume: number;
+}
+
+export interface RiskInput {
+  asOf: string;
+  ranAt: string;
+  prices: Record<string, Point[]>;
+  macro: MacroSeries;
+  baskets: BasketInput[];
+  liquidity: LiquidityInput[];
+  sources: RiskSource[];
+  warnings: string[];
+}
+
+export interface BetaRow {
+  id: string;
+  name: string;
+  kind: BasketKind;
+  months: number;
+  betas: Partial<Record<FactorKey, number>>;
+}
+
+export interface StressCell {
+  id: string;
+  name: string;
+  kind: BasketKind;
+  /** Decimal return over the window. Null when the group was not listed yet. */
+  ret: number | null;
+}
+
+export interface StressRow {
+  id: string;
+  name: string;
+  start: string;
+  end: string;
+  blurb: string;
+  cells: StressCell[];
+}
+
+export interface VarRow {
+  id: string;
+  name: string;
+  kind: BasketKind;
+  /** Daily returns used. */
+  days: number;
+  hist: HorizonLoss;
+  model: HorizonLoss;
+}
+
+export interface HorizonLoss {
+  d1_95: number | null;
+  d1_99: number | null;
+  es1_95: number | null;
+  es1_99: number | null;
+  d10_95: number | null;
+  d10_99: number | null;
+  es10_95: number | null;
+  es10_99: number | null;
+}
+
+export interface CorrLabel {
+  id: string;
+  name: string;
+  kind: BasketKind;
+}
+
+export interface LiquidityRow {
+  symbol: string;
+  name: string;
+  theme: string;
+  dollarVolume: number;
+  /** Trading days to sell the typical position. */
+  days: number;
+}
+
+export interface MacroCard {
+  id: string;
+  name: string;
+  level: string;
+  trend: string;
+  tone: "up" | "down" | "flat" | "none";
+}
+
+export interface Weather {
+  label: "Calm" | "Watch" | "Stormy";
+  reasons: string[];
+}
+
+export interface RiskReport {
+  asOf: string;
+  ranAt: string;
+  warnings: string[];
+  sources: RiskSource[];
+  factors: FactorKey[];
+  betas: BetaRow[];
+  stress: StressRow[];
+  loss: VarRow[];
+  correlation: {
+    labels: CorrLabel[];
+    /** Pairwise correlation, rounded. Null when the overlap is too short. */
+    values: (number | null)[][];
+  };
+  crowding: string;
+  liquidity: LiquidityRow[];
+  macro: MacroCard[];
+  weather: Weather;
+  positionDollars: number;
+  participation: number;
+}
+
+export interface Shock {
+  /** Decimal oil move. 0.2 = +20%. */
+  oil: number;
+  /** CPI surprise, in percentage points. */
+  inflation: number;
+  /** Fed funds move, in percentage points. 0.5 = 50 basis points. */
+  fed: number;
+  /** 10-year yield move, in percentage points. */
+  rates: number;
+  /** Geopolitical risk index, in points. */
+  gpr: number;
+  /** VIX, in points. */
+  vix: number;
+}

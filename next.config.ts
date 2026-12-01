@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
     "/*": ["./data/**/*"],
     "/theme/*": ["./data/**/*"],
     "/settings": ["./data/**/*"],
+    "/risk": ["./data/**/*"],
   },
 };
 

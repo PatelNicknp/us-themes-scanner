@@ -69,7 +69,25 @@ Settings has an on/off switch for each part:
 - Watchlists
 - Market health
 
+Risk check, on its own page:
+
+- Factor exposure
+- Past stress
+- What-if sliders
+- Loss estimates
+- Correlation and crowding
+- Liquidity
+- Macro dashboard
+
 Turning one off only changes what you see. The saved scan still has the full result.
+
+## Risk check
+
+Open Risk check in the header, or run `npm run risk` after a real scan. The morning scan refreshes it too. If the macro download fails, the stock scan still saves and the previous risk check stays put.
+
+The checks cover the US market (SPY), the Nasdaq 100 (QQQ), small caps (IWM), the 11 sector ETFs, and the themes in the latest scan. Each theme is an equal weight of the stocks in that theme. There is no personal portfolio.
+
+Loss estimates use past daily moves and a simple seeded model. The sliders multiply those factor fits by the move you pick. Neither one is a forecast.
 
 A pullback badge means the stock peaked 3 to 7 sessions ago and is back near its 9 EMA, its 21 EMA, or the average price since that peak. Extended means it is still at the highs, well above those averages.
 

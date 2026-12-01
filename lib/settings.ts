@@ -9,7 +9,26 @@ export const defaultSettings: Settings = {
   pullbackBadge: true,
   watchlists: true,
   marketHealth: true,
+  riskFactors: true,
+  riskStress: true,
+  riskScenarios: true,
+  riskVar: true,
+  riskCorrelation: true,
+  riskLiquidity: true,
+  riskMacro: true,
 };
+
+export function anyRiskOn(settings: Settings): boolean {
+  return (
+    settings.riskFactors ||
+    settings.riskStress ||
+    settings.riskScenarios ||
+    settings.riskVar ||
+    settings.riskCorrelation ||
+    settings.riskLiquidity ||
+    settings.riskMacro
+  );
+}
 
 export const SETTINGS_COOKIE = "scanner-settings";
 
@@ -86,5 +105,47 @@ export const SWITCHES: { key: keyof Settings; group: string; title: string; body
     group: "After the open, and the extras",
     title: "Market health",
     body: "SPY, QQQ, and how many liquid stocks are above the 50-day line.",
+  },
+  {
+    key: "riskFactors",
+    group: "Risk check",
+    title: "Factor exposure",
+    body: "How much the market, each sector, and today's themes have moved with oil, rates, inflation, the dollar, credit, the VIX, the Fed, and geopolitical risk.",
+  },
+  {
+    key: "riskStress",
+    group: "Risk check",
+    title: "Past stress",
+    body: "What those same groups did in past shocks, from 2008 through the April 2025 tariff week.",
+  },
+  {
+    key: "riskScenarios",
+    group: "Risk check",
+    title: "What-if sliders",
+    body: "A rough estimate if oil, inflation, the Fed, the 10-year, geopolitical risk, or the VIX jumps.",
+  },
+  {
+    key: "riskVar",
+    group: "Risk check",
+    title: "Loss estimates",
+    body: "A 1-day and 10-day loss that was only broken on the worst days, plus a simple model sketch.",
+  },
+  {
+    key: "riskCorrelation",
+    group: "Risk check",
+    title: "Correlation and crowding",
+    body: "Which groups have been moving together, and when today's themes share one force.",
+  },
+  {
+    key: "riskLiquidity",
+    group: "Risk check",
+    title: "Liquidity",
+    body: "How many days a typical position would take to sell in each name from today's themes.",
+  },
+  {
+    key: "riskMacro",
+    group: "Risk check",
+    title: "Macro dashboard",
+    body: "Oil, inflation, the Fed, the yield curve, credit, the VIX, the dollar, and geopolitical risk, plus a Calm, Watch, or Stormy reading.",
   },
 ];

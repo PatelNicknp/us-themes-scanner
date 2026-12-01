@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Run } from "@/lib/types";
 
-export function Header({ run, compact = false }: { run: Run; compact?: boolean }) {
+export function Header({ run, compact = false, lede }: { run: Run; compact?: boolean; lede?: string }) {
   return (
     <header className="top">
       <div className="title-block">
@@ -11,10 +11,13 @@ export function Header({ run, compact = false }: { run: Run; compact?: boolean }
           </h1>
           {run.example ? <span className="pill pill-example">Example data</span> : null}
         </div>
-        {compact ? null : <p className="lede">US stocks, grouped by theme before the open</p>}
+        {compact ? null : <p className="lede">{lede ?? "US stocks, grouped by theme before the open"}</p>}
       </div>
       <div className="top-side">
         <div className="pills">
+          <Link href="/risk" className="pill pill-link">
+            Risk check
+          </Link>
           <Link href="/settings" className="pill pill-link">
             Settings
           </Link>

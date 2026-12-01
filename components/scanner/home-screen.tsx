@@ -1,6 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { present, scansOffNote } from "@/lib/present";
+import { anyRiskOn } from "@/lib/settings";
+import type { RiskReport } from "@/lib/risk/types";
 import type { Run, Settings, StatusFile } from "@/lib/types";
 import { Footer, Header, StaleBanner } from "./chrome";
 import { HealthStrip } from "./health-strip";
@@ -13,10 +16,12 @@ export function HomeScreen({
   run,
   initialSettings,
   status,
+  risk,
 }: {
   run: Run;
   initialSettings: Settings;
   status: StatusFile | null;
+  risk: RiskReport | null;
 }) {
   const { settings } = useSettings(initialSettings);
   const view = present(run, settings);
@@ -31,6 +36,7 @@ export function HomeScreen({
       {settings.marketHealth ? (
         <HealthStrip health={run.health} sessionDate={run.sessionDate} ranAt={run.ranAt} />
       ) : null}
+      {anyRiskOn(settings) ? <RiskTeaser risk={risk} showWeather={settings.riskMacro} /> : null}
 
       <section className="block">
         <h2>Themes this morning</h2>
@@ -64,4 +70,27 @@ export function HomeScreen({
       <Footer example={run.example} />
     </main>
   );
+}
+
+function RiskTeaser({ risk, showWeather }: { risk: RiskReport | null; showWeather: boolean }) {
+  const headline = showWeather && risk ? risk.weather.label : "Market, sectors, and themes";
+  const detail =
+    showWeather && risk
+      ? risk.weather.reasons[0]
+      : risk
+        ? "Factor exposure, past shocks, loss estimates, and the macro dashboard."
+        : "It runs with the morning scan and has not been saved yet.";
+  return (
+    <Link href="/risk" className="card risk-link" data-risk-section="teaser">
+      <p className="kicker">Risk check</p>
+      <h2 className={showWeather && risk ? weatherClass(risk.weather.label) : undefined}>{headline}</h2>
+      <p className="quiet">{detail}</p>
+    </Link>
+  );
+}
+
+function weatherClass(label: RiskReport["weather"]["label"]): string {
+  if (label === "Calm") return "weather-calm";
+  if (label === "Stormy") return "weather-stormy";
+  return "weather-watch";
 }

@@ -1,10 +1,12 @@
 import { mkdir, readdir, readFile, rename, unlink, writeFile } from "fs/promises";
 import path from "path";
+import type { RiskReport } from "./risk/types";
 import type { HistoryFile, Run, StatusFile } from "./types";
 
 export const dataDir = path.join(process.cwd(), "data");
 export const historyDir = path.join(dataDir, "history");
 export const latestPath = path.join(dataDir, "latest.json");
+export const riskPath = path.join(dataDir, "risk.json");
 export const statusPath = path.join(dataDir, "status.json");
 
 async function writeJson(file: string, data: unknown) {
@@ -39,6 +41,20 @@ export async function writeStatus(status: StatusFile) {
 
 export async function writeLatest(run: Run) {
   await writeJson(latestPath, run);
+}
+
+export async function readRisk(): Promise<RiskReport | null> {
+  try {
+    const report = JSON.parse(await readFile(riskPath, "utf8")) as RiskReport;
+    if (!report || !Array.isArray(report.betas) || !report.weather) return null;
+    return report;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeRisk(report: RiskReport) {
+  await writeJson(riskPath, report);
 }
 
 export async function writeHistory(file: HistoryFile) {

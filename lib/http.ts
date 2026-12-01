@@ -35,6 +35,36 @@ export async function getJson(url: string, tries = 3): Promise<unknown> {
   throw new Error(message);
 }
 
+export async function getText(url: string, tries = 3, timeout = 30_000): Promise<string> {
+  const buf = await getBuffer(url, tries, timeout);
+  return buf.toString("utf8");
+}
+
+export async function getBuffer(url: string, tries = 3, timeout = 30_000): Promise<Buffer> {
+  let last: unknown;
+  for (let attempt = 0; attempt < tries; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: { "User-Agent": UA, Accept: "*/*" },
+        signal: AbortSignal.timeout(timeout),
+        cache: "no-store",
+      });
+      if (res.status === 429 || res.status >= 500) {
+        last = new Error(`HTTP ${res.status}`);
+        await sleep(400 * (attempt + 1));
+        continue;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return Buffer.from(await res.arrayBuffer());
+    } catch (error) {
+      last = error;
+      if (attempt < tries - 1) await sleep(350 * (attempt + 1));
+    }
+  }
+  const message = last instanceof Error ? last.message : "Request failed";
+  throw new Error(message);
+}
+
 export async function mapPool<T, R>(
   items: T[],
   limit: number,

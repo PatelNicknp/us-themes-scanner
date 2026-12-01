@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "scan": "tsx scripts/scan.ts",
+    "risk": "tsx scripts/risk.ts",
     "open-check": "tsx scripts/open-check.ts"
   },
   "dependencies": {

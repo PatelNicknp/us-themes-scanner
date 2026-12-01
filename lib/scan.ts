@@ -17,6 +17,7 @@ import {
   shouldRunScheduled,
 } from "./schedule";
 import { pickHistoryBaseline } from "./schedule";
+import { refreshRisk } from "./risk/run";
 import { readHistory, readLatest, readStatus, writeHistory, writeLatest, writeStatus } from "./storage";
 import { fetchPremarket, indexFromBars } from "./yahoo";
 import { isCommonStock, selectCandidates, type UniverseRow } from "./universe";
@@ -125,10 +126,18 @@ export async function runMorningScan(options: JobOptions = {}): Promise<JobResul
       lastSuccessLabel: run.ranAtLabel,
     });
     const names = run.stocks.length;
+    let riskNote = " Risk check updated.";
+    try {
+      await refreshRisk(run, now);
+    } catch (error) {
+      run.warnings.push(`The risk check did not refresh: ${failMessage(error)}`);
+      await writeLatest(run);
+      riskNote = " Risk check did not update.";
+    }
     return {
       skipped: false,
       run,
-      summary: `Morning scan finished. Checked ${run.charted} stocks, ${run.passedFilters} passed the filters, and ${names} showed up in a scan.`,
+      summary: `Morning scan finished. Checked ${run.charted} stocks, ${run.passedFilters} passed the filters, and ${names} showed up in a scan.${riskNote}`,
     };
   } catch (error) {
     const previous = await readStatus();

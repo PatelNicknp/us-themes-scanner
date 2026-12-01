@@ -129,6 +129,13 @@ export interface Settings {
   pullbackBadge: boolean;
   watchlists: boolean;
   marketHealth: boolean;
+  riskFactors: boolean;
+  riskStress: boolean;
+  riskScenarios: boolean;
+  riskVar: boolean;
+  riskCorrelation: boolean;
+  riskLiquidity: boolean;
+  riskMacro: boolean;
 }
 
 export interface StatusFile {
