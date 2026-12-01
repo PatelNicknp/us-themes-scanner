@@ -170,6 +170,8 @@ export interface WhatIfLevels {
   oilLevel: number;
   cpiSurprisePp: number;
   fedBps: number;
+  /** Market-implied move in basis points. The Fed shock is the slider minus this. */
+  expectedFedBps?: number;
   y10Now: number;
   y10Level: number;
   gprExtraPoints: number;
@@ -186,7 +188,7 @@ export function whatIfShock(levels: WhatIfLevels): Shock {
   return {
     oil: levels.oilNow > 0 ? levels.oilLevel / levels.oilNow - 1 : 0,
     inflation: levels.cpiSurprisePp,
-    fed: levels.fedBps / 100,
+    fed: (levels.fedBps - (levels.expectedFedBps ?? 0)) / 100,
     rates: levels.y10Level - levels.y10Now,
     gpr: levels.gprExtraPoints,
     vix: levels.vixLevel - levels.vixNow,

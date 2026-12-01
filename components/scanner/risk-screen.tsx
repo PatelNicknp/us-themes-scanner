@@ -7,6 +7,7 @@ import type { Run, Settings } from "@/lib/types";
 import { Footer, Header, PageNav } from "./chrome";
 import { HistoryPanel } from "./history-panel";
 import { NewsPanel } from "./news-panel";
+import { MorningBrief } from "./risk-upgrades";
 import { RiskDesk } from "./risk-desk";
 import { useSettings } from "./use-settings";
 
@@ -28,6 +29,14 @@ export function RiskScreen({
     <main className="page desk">
       <Header run={run} lede="US stocks, grouped by theme before the open" />
       <PageNav current="risk" />
+      {report ? (
+        <MorningBrief
+          report={report}
+          settings={settings}
+          themes={report.leaders?.map((group) => group.theme) ?? []}
+          headline={news?.headlines[0]?.title ?? null}
+        />
+      ) : null}
       <div className="rc-intro">
         <div className="title-row">
           <h1>Risk check</h1>

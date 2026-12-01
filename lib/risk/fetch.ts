@@ -60,9 +60,9 @@ function parseFred(text: string): Point[] {
   return columnPoints(rows.slice(header + 1), 0, valueCol);
 }
 
-async function fred(id: string): Promise<Point[] | null> {
+async function fred(id: string, timeout = 20_000): Promise<Point[] | null> {
   try {
-    const text = await getText(`${FRED}${id}`, 1, 8_000);
+    const text = await getText(`${FRED}${id}`, 2, timeout);
     const points = parseFred(text);
     return points.length >= 24 ? points : null;
   } catch {
@@ -281,7 +281,7 @@ export async function loadMacro(): Promise<MacroBundle> {
   const macro = emptyMacro();
   const sources: RiskSource[] = [];
   const warnings: string[] = [];
-  const [oilFred, cpiFred, fedFred, y10Fred, y2Fred, dollarFred, creditFred, vixFred, oilYahoo, dollarYahoo, vixCsv, yields, funds, pricesCpi, risk] =
+  const [oilFred, cpiFred, fedFred, y10Fred, y2Fred, dollarFred, creditFred, hyFred, vixFred, oilYahoo, dollarYahoo, vixCsv, yields, funds, pricesCpi, risk] =
     await Promise.all([
       fred("DCOILWTICO"),
       fred("CPIAUCSL"),
@@ -289,7 +289,8 @@ export async function loadMacro(): Promise<MacroBundle> {
       fred("DGS10"),
       fred("DGS2"),
       fred("DTWEXBGS"),
-      fred("BAMLC0A0CM"),
+      fred("BAMLC0A0CM", 30_000),
+      fred("BAMLH0A0HYM2", 30_000),
       fred("VIXCLS"),
       yahooCloses("CL=F", 2000),
       yahooCloses("DX-Y.NYB", 1990),
@@ -359,9 +360,31 @@ export async function loadMacro(): Promise<MacroBundle> {
 
   if (creditFred) {
     macro.credit = creditFred;
-    sources.push({ name: "Credit spreads", detail: "FRED ICE BofA US corporate option-adjusted spread, series BAMLC0A0CM." });
-  } else {
-    warnings.push("Credit spreads did not download. The free FRED series did not answer, and there is no key-free backup.");
+    sources.push({ name: "Credit spreads", detail: "FRED ICE BofA US corporate option-adjusted spread, series BAMLC0A0CM, from the public fredgraph file." });
+  }
+  if (hyFred) {
+    macro.hy = hyFred;
+    sources.push({ name: "High-yield spreads", detail: "FRED ICE BofA US high yield option-adjusted spread, series BAMLH0A0HYM2, from the public fredgraph file." });
+  }
+  if (!creditFred && !hyFred) {
+    const [hyg, ief] = await Promise.all([yahooCloses("HYG", 2007), yahooCloses("IEF", 2002)]);
+    if (hyg && ief) {
+      const iefMap = new Map(ief.map((point) => [point.date, point.value]));
+      const ratio = hyg
+        .filter((point) => iefMap.get(point.date) && point.value > 0)
+        .map((point) => ({ date: point.date, value: (iefMap.get(point.date) as number) / point.value }));
+      if (ratio.length >= 24) {
+        macro.hy = ratio;
+        sources.push({
+          name: "Credit spreads",
+          detail: "Proxy: IEF divided by HYG, because the FRED high-yield and investment-grade files did not answer. This is not an option-adjusted spread.",
+        });
+        warnings.push("Credit spreads use an IEF/HYG proxy. It is not the ICE BofA spread.");
+      }
+    }
+    if (!macro.hy?.length && !macro.credit.length) {
+      warnings.push("Credit spreads did not download. The free FRED files and the bond-ETF proxy did not answer.");
+    }
   }
 
   if (vixFred) {
@@ -379,6 +402,14 @@ export async function loadMacro(): Promise<MacroBundle> {
     sources.push({ name: "Geopolitical risk", detail: "Caldara–Iacoviello geopolitical risk index, monthly." });
   } else {
     warnings.push("The geopolitical risk index did not download.");
+  }
+
+  const vix3m = await yahooCloses("^VIX3M", 2006);
+  if (vix3m) {
+    macro.vix3m = vix3m;
+    sources.push({ name: "3-month VIX", detail: "Yahoo Finance ^VIX3M. Used for the volatility term structure." });
+  } else {
+    warnings.push("The 3-month VIX did not download, so backwardation cannot be checked.");
   }
 
   if (!oilFred && !cpiFred && !fedFred && !y10Fred && !dollarFred && !creditFred && !vixFred) {

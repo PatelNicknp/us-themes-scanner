@@ -34,6 +34,9 @@ export interface MacroSeries {
   y2: Point[];
   dollar: Point[];
   credit: Point[];
+  /** High-yield option-adjusted spread, when the free file answered. */
+  hy?: Point[];
+  vix3m?: Point[];
   vix: Point[];
   gpr: Point[];
 }
@@ -159,6 +162,17 @@ export interface RiskReport {
   weather: Weather;
   /** How the US market itself moves with oil, rates, VIX, and the other macro factors. */
   marketFactors: Partial<Record<FactorKey, number>>;
+  leaders?: { theme: string; symbols: string[] }[];
+  fedOdds?: import("./fed-odds").FedOdds | null;
+  calendar?: import("./calendar").CalendarEvent[];
+  calendarGaps?: string[];
+  sizing?: import("./sizing").SizePlan;
+  track?: { readings: import("./track").DayReading[]; buckets: import("./track").TrackBucket[]; note: string };
+  rotation?: import("./rotation").RotationRow[];
+  breadth?: import("./breadth").BreadthSnapshot;
+  themeHeat?: import("./theme-heat").ThemeHeat[];
+  regime?: import("./regime").RegimeReading | null;
+  season?: import("./season").SeasonReading | null;
   positionDollars: number;
   participation: number;
 }

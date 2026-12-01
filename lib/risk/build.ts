@@ -1,4 +1,5 @@
 import { riskMoveTone } from "./desk";
+import { volatilityRegime } from "./regime";
 import { EPISODES } from "./episodes";
 import {
   TYPICAL_POSITION,
@@ -79,6 +80,9 @@ export interface WeatherInput {
   gprMonth: number | null;
   gprAverage: number | null;
   dollarMonth: number | null;
+  hy?: number | null;
+  hyMonth?: number | null;
+  regime?: "Calm" | "Normal" | "Rising" | "Panic" | null;
 }
 
 export function readWeather(input: WeatherInput): Weather {
@@ -100,6 +104,12 @@ export function readWeather(input: WeatherInput): Weather {
   }
   if (input.credit != null && input.credit >= 2.5) {
     stormy.push(`Credit spreads are ${input.credit.toFixed(2)} percentage points, which is stressed.`);
+  }
+  if (input.hy != null && input.hy >= 6) {
+    stormy.push(`High-yield spreads are ${input.hy.toFixed(2)}%, which is stressed.`);
+  }
+  if (input.regime === "Panic") {
+    stormy.push("The volatility regime is Panic. Near-term fear is elevated versus its recent average or the 3-month VIX.");
   }
   if (stormy.length) return { label: "Stormy", reasons: stormy };
 
@@ -127,6 +137,12 @@ export function readWeather(input: WeatherInput): Weather {
   }
   if (input.credit != null && input.credit >= 1.8) {
     watch.push(`Credit spreads are ${input.credit.toFixed(2)} percentage points, which is wide.`);
+  }
+  if (input.hy != null && input.hy >= 5) {
+    watch.push(`High-yield spreads are ${input.hy.toFixed(2)}%, which is on the wide side.`);
+  }
+  if (input.regime === "Rising") {
+    watch.push("The volatility regime is Rising. The VIX is above its 63-day average.");
   }
   if (watch.length) return { label: "Watch", reasons: watch };
   return { label: "Calm", reasons: ["None of the warning signs on this dashboard are flashing."] };
@@ -383,12 +399,18 @@ function macroCards(input: RiskInput, surprises: { month: string; surprise: numb
     });
   }
   const creditMonth = changeOver(credit, 31);
+  const hy = input.macro.hy ?? [];
+  const hyMonth = changeOver(hy, 31);
+  const proxy = !credit.length && hy.length > 0 && hy[hy.length - 1].value < 2.5;
+  const igBit = credit.length ? `IG ${credit[credit.length - 1].value.toFixed(2)}%` : "";
+  const hyBit = hy.length ? (proxy ? `IEF/HYG proxy ${hy[hy.length - 1].value.toFixed(2)}` : `HY ${hy[hy.length - 1].value.toFixed(2)}%`) : "";
+  const creditLevel = [hyBit, igBit].filter(Boolean).join(", ");
   cards.push({
     id: "credit",
     name: "Credit spreads",
-    level: credit.length ? `${credit[credit.length - 1].value.toFixed(2)} percentage points` : "Not available",
-    trend: credit.length ? trendPhrase(creditMonth, "pp") : "This series did not download.",
-    tone: toneOf("credit", creditMonth, 0.05, 0.3),
+    level: creditLevel || "Not available",
+    trend: hy.length ? trendPhrase(hyMonth, "pp") : credit.length ? trendPhrase(creditMonth, "pp") : "This series did not download.",
+    tone: toneOf("credit", hy.length ? hyMonth : creditMonth, 0.05, 0.3),
   });
   const vixMonth = changeOver(vix, 31);
   cards.push({
@@ -456,7 +478,7 @@ export function buildRiskReport(input: RiskInput): RiskReport {
   put("dollar", monthlyReturns(input.macro.dollar));
   put("rates", monthlyChanges(input.macro.y10));
   put("fed", monthlyChanges(input.macro.fed));
-  put("credit", monthlyChanges(input.macro.credit));
+  put("credit", monthlyChanges(input.macro.hy?.length ? input.macro.hy : input.macro.credit));
   put("vix", monthlyChanges(input.macro.vix));
   put("gpr", monthlyChanges(input.macro.gpr));
   put(
@@ -620,6 +642,9 @@ export function buildRiskReport(input: RiskInput): RiskReport {
     gprMonth: gprMonthly.length >= 2 ? gprMonthly[gprMonthly.length - 1].value - gprMonthly[gprMonthly.length - 2].value : null,
     gprAverage,
     dollarMonth: percentChangeOver(input.macro.dollar, 31),
+    hy: input.macro.hy?.at(-1)?.value ?? null,
+    hyMonth: changeOver(input.macro.hy ?? [], 31),
+    regime: volatilityRegime(input.macro.vix, input.macro.vix3m ?? [])?.label ?? null,
   });
 
   const asOf =

@@ -26,6 +26,7 @@ import type { BetaRow, FactorKey, MacroCard, RiskReport, Shock, StressCell } fro
 import { percentText } from "@/lib/risk/words";
 import type { Settings } from "@/lib/types";
 import { MoreRows } from "./fold";
+import { UpgradeCards } from "./risk-upgrades";
 
 const FACTOR_LABEL: Record<string, string> = {
   rates: "Rates",
@@ -157,20 +158,21 @@ export function RiskDesk({
   return (
     <>
       {on ? null : <p className="cards-off">All Risk check cards are turned off in Settings.</p>}
-      {settings["feature.risk_weather"] ? <WeatherCard report={report} /> : null}
-      {settings["feature.risk_factors"] ? <FactorCard report={report} /> : null}
+      {settings["feature.risk_weather"] ? <WeatherCard report={report} settings={settings} /> : null}
+      {settings["feature.risk_factors"] ? <FactorCard report={report} settings={settings} /> : null}
       {settings["feature.risk_stress"] ? <StressCard report={report} history={history} /> : null}
-      {settings["feature.risk_whatif"] ? <WhatIfCard report={report} /> : null}
+      {settings["feature.risk_whatif"] ? <WhatIfCard report={report} settings={settings} /> : null}
       {settings["feature.risk_var"] ? <BadDayCard report={report} /> : null}
       {settings["feature.risk_correlation"] ? <HeatCard report={report} /> : null}
-      {settings["feature.risk_liquidity"] ? <LiquidityCard report={report} /> : null}
+      {settings["feature.risk_liquidity"] ? <LiquidityCard report={report} settings={settings} /> : null}
+      <UpgradeCards report={report} history={history} settings={settings} />
     </>
   );
 }
 
-function WeatherCard({ report }: { report: RiskReport }) {
+function WeatherCard({ report, settings }: { report: RiskReport; settings: Settings }) {
   const word = report.weather.label.toLowerCase();
-  const creditMissing = !cardOf(report, "credit") || cardOf(report, "credit")?.level === "Not available";
+  const creditMissing = !settings["feature.risk_credit"] || !cardOf(report, "credit") || cardOf(report, "credit")?.level === "Not available";
   const tiles = [
     ["oil", "Oil", "WTI, dollars a barrel"],
     ["cpi", "CPI", "Inflation"],
@@ -197,7 +199,7 @@ function WeatherCard({ report }: { report: RiskReport }) {
         ))}
       </ul>
       <div className="tiles">
-        {tiles.map(([id, name, hint]) => {
+        {tiles.filter(([id]) => id !== "credit" || settings["feature.risk_credit"]).map(([id, name, hint]) => {
           const card = cardOf(report, id);
           const missing = !card || card.level === "Not available";
           return (
@@ -229,9 +231,9 @@ function WeatherCard({ report }: { report: RiskReport }) {
   );
 }
 
-function FactorCard({ report }: { report: RiskReport }) {
+function FactorCard({ report, settings }: { report: RiskReport; settings: Settings }) {
   const [more, setMore] = useState(false);
-  const creditMissing = !cardOf(report, "credit") || cardOf(report, "credit")?.level === "Not available";
+  const creditMissing = !settings["feature.risk_credit"] || !cardOf(report, "credit") || cardOf(report, "credit")?.level === "Not available";
   const columns = creditMissing ? FACTOR_COLUMNS.filter((col) => col.key !== "credit") : FACTOR_COLUMNS;
   const indexes = report.betas.filter((row) => row.kind === "index");
   const sectors = report.betas.filter((row) => row.kind === "sector");
@@ -431,7 +433,7 @@ function Bar({ name, ret, recovery }: { name: string; ret: number | null; recove
   );
 }
 
-function WhatIfCard({ report }: { report: RiskReport }) {
+function WhatIfCard({ report, settings }: { report: RiskReport; settings: Settings }) {
   const curveText = `${cardOf(report, "curve")?.level ?? ""} ${cardOf(report, "curve")?.trend ?? ""}`;
   const oilNow = firstNumber(cardOf(report, "oil")?.level ?? "");
   const vixNow = firstNumber(cardOf(report, "vix")?.level ?? "");
@@ -460,6 +462,7 @@ function WhatIfCard({ report }: { report: RiskReport }) {
         oilLevel: level.oil,
         cpiSurprisePp: level.cpi,
         fedBps: level.fed,
+        expectedFedBps: settings["feature.risk_fed_odds"] ? report.fedOdds?.expectedBps ?? 0 : 0,
         y10Now: today.y10,
         y10Level: level.y10,
         gprExtraPoints: level.gpr,
@@ -489,7 +492,7 @@ function WhatIfCard({ report }: { report: RiskReport }) {
       <div className="slider-grid">
         <Slider name="Oil" min={50} max={120} step={1} value={level.oil} shown={`$${level.oil.toFixed(0)}`} now={`Now $${today.oil.toFixed(2)}`} onChange={(value) => setLevel({ ...level, oil: value })} />
         <Slider name="CPI surprise" min={-0.6} max={0.6} step={0.1} value={level.cpi} shown={`${level.cpi >= 0 ? "+" : ""}${level.cpi.toFixed(1)} pts`} now="Now: as expected is 0" onChange={(value) => setLevel({ ...level, cpi: value })} />
-        <Slider name="Fed move" min={-50} max={50} step={5} value={level.fed} shown={level.fed === 0 ? "no change" : `${level.fed} bp`} now="Now: no change" onChange={(value) => setLevel({ ...level, fed: value })} />
+        <Slider name="Fed move" min={-50} max={50} step={5} value={level.fed} shown={level.fed === 0 ? "no change" : `${level.fed} bp`} now={settings["feature.risk_fed_odds"] && report.fedOdds ? `Market expects ${report.fedOdds.expectedBps >= 0 ? "+" : ""}${report.fedOdds.expectedBps} bp` : "Now: no change"} onChange={(value) => setLevel({ ...level, fed: value })} />
         <Slider name="10-year yield" min={3} max={5.5} step={0.05} value={level.y10} shown={`${level.y10.toFixed(2)}%`} now={`Now ${today.y10.toFixed(2)}%`} onChange={(value) => setLevel({ ...level, y10: value })} />
         <Slider name="World news risk" min={0} max={40} step={5} value={level.gpr} shown={world} now="Now: no extra spike" onChange={(value) => setLevel({ ...level, gpr: value })} />
         <Slider name="VIX" min={12} max={40} step={1} value={level.vix} shown={level.vix.toFixed(0)} now={`Now ${today.vix.toFixed(1)}`} onChange={(value) => setLevel({ ...level, vix: value })} />
@@ -659,7 +662,7 @@ function HeatCard({ report }: { report: RiskReport }) {
   );
 }
 
-function LiquidityCard({ report }: { report: RiskReport }) {
+function LiquidityCard({ report, settings }: { report: RiskReport; settings: Settings }) {
   const byTheme = new Map<string, { volume: number; days: number }>();
   for (const row of report.liquidity) {
     const prev = byTheme.get(row.theme) ?? { volume: 0, days: 0 };
@@ -698,6 +701,9 @@ function LiquidityCard({ report }: { report: RiskReport }) {
       ) : (
         <p className="source">No themes passed the filters this morning, so there is no theme risk to show.</p>
       )}
+      {settings["feature.risk_credit"] && cardOf(report, "credit") && cardOf(report, "credit")?.level !== "Not available" ? (
+        <p className="source">Credit: {cardOf(report, "credit")?.level}. Wider bond spreads mean lenders are more nervous. This is not a stock's buy-sell gap.</p>
+      ) : null}
       <p className="source">Dollar volume from the morning scan. A typical buy-sell spread is not in the free data, so that column is left blank.</p>
     </section>
   );

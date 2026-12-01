@@ -1,10 +1,12 @@
 "use client";
 
 import { present, scansOffNote } from "@/lib/present";
+import type { NewsReport } from "@/lib/news/types";
 import type { RiskReport } from "@/lib/risk/types";
 import type { Run, Settings, StatusFile } from "@/lib/types";
 import { Footer, Header, PageNav, StaleBanner } from "./chrome";
 import { RiskSummaryCard } from "./risk-desk";
+import { MorningBrief } from "./risk-upgrades";
 import { HealthStrip } from "./health-strip";
 import { OpenPanel } from "./open-panel";
 import { ThemeList } from "./theme-list";
@@ -16,11 +18,13 @@ export function HomeScreen({
   initialSettings,
   status,
   risk,
+  news = null,
 }: {
   run: Run;
   initialSettings: Settings;
   status: StatusFile | null;
   risk: RiskReport | null;
+  news?: NewsReport | null;
 }) {
   const { settings } = useSettings(initialSettings);
   const view = present(run, settings);
@@ -31,6 +35,14 @@ export function HomeScreen({
     <main className="page desk">
       <Header run={run} />
       <PageNav current="themes" />
+      {risk ? (
+        <MorningBrief
+          report={risk}
+          settings={settings}
+          themes={view.themes.map((theme) => theme.name)}
+          headline={news?.headlines[0]?.title ?? null}
+        />
+      ) : null}
       <StaleBanner failed={showStale} error={status?.lastError} when={run.ranAtLabel} />
       {run.warnings.length ? <p className="note">{run.warnings.join(" ")}</p> : null}
       {settings.marketHealth ? (

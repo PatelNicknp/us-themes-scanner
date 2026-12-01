@@ -18,6 +18,18 @@ export const defaultSettings: Settings = {
   "feature.risk_liquidity": true,
   "feature.risk_main_summary": true,
   "feature.risk_news": true,
+  "feature.risk_leaders": true,
+  "feature.risk_fed_odds": true,
+  "feature.risk_calendar": true,
+  "feature.risk_credit": true,
+  "feature.risk_sizing": true,
+  "feature.risk_track": true,
+  "feature.risk_rotation": true,
+  "feature.risk_breadth": true,
+  "feature.risk_crowding": true,
+  "feature.risk_brief": true,
+  "feature.risk_regime": true,
+  "feature.risk_season": true,
   historyCoverage: true,
   historyMoves: true,
   historyEvents: true,
@@ -39,6 +51,18 @@ export function anyRiskOn(settings: Settings): boolean {
     settings["feature.risk_liquidity"] ||
     settings["feature.risk_main_summary"] ||
     settings["feature.risk_news"] ||
+    settings["feature.risk_leaders"] ||
+    settings["feature.risk_fed_odds"] ||
+    settings["feature.risk_calendar"] ||
+    settings["feature.risk_credit"] ||
+    settings["feature.risk_sizing"] ||
+    settings["feature.risk_track"] ||
+    settings["feature.risk_rotation"] ||
+    settings["feature.risk_breadth"] ||
+    settings["feature.risk_crowding"] ||
+    settings["feature.risk_brief"] ||
+    settings["feature.risk_regime"] ||
+    settings["feature.risk_season"] ||
     settings.historyCoverage ||
     settings.historyMoves ||
     settings.historyEvents ||
@@ -179,6 +203,78 @@ export const SWITCHES: { key: keyof Settings; group: string; title: string; body
     group: "Risk check",
     title: "Market news and how it affects",
     body: "US headlines from the last two days, tagged by cause, with a rough guide from past reactions.",
+  },
+  {
+    key: "feature.risk_leaders",
+    group: "Risk check",
+    title: "Wider theme groups",
+    body: "About 8 to 15 liquid US leaders in each theme, not only the names that showed up today.",
+  },
+  {
+    key: "feature.risk_fed_odds",
+    group: "Risk check",
+    title: "Next Fed odds",
+    body: "A rough hike, hold, or cut split for the next Fed meeting.",
+  },
+  {
+    key: "feature.risk_calendar",
+    group: "Risk check",
+    title: "Event calendar",
+    body: "US releases and theme earnings in the next two weeks.",
+  },
+  {
+    key: "feature.risk_credit",
+    group: "Risk check",
+    title: "Credit spreads",
+    body: "High-yield and investment-grade spreads in the weather, factors, and liquidity note.",
+  },
+  {
+    key: "feature.risk_sizing",
+    group: "Risk check",
+    title: "Trade size from the weather",
+    body: "A research-only size: full, half, or a quarter. This is not advice.",
+  },
+  {
+    key: "feature.risk_track",
+    group: "Risk check",
+    title: "How the weather did",
+    body: "What SPY did after past Calm, Watch, and Stormy days.",
+  },
+  {
+    key: "feature.risk_rotation",
+    group: "Risk check",
+    title: "Sector rotation",
+    body: "Which US sector funds are ahead of or behind the S&P this week and this month.",
+  },
+  {
+    key: "feature.risk_breadth",
+    group: "Risk check",
+    title: "Breadth warnings",
+    body: "Highs, lows, and how many stocks are above their averages.",
+  },
+  {
+    key: "feature.risk_crowding",
+    group: "Risk check",
+    title: "Theme crowding",
+    body: "Tags a theme Too hot when it has run too far, too fast.",
+  },
+  {
+    key: "feature.risk_brief",
+    group: "Risk check",
+    title: "Morning brief",
+    body: "A short card at the top of the main page and the risk page.",
+  },
+  {
+    key: "feature.risk_regime",
+    group: "Risk check",
+    title: "Volatility regime",
+    body: "Calm, Normal, Rising, or Panic from the VIX and the 3-month VIX.",
+  },
+  {
+    key: "feature.risk_season",
+    group: "Risk check",
+    title: "Seasonality",
+    body: "How this week and this month have usually gone since 1928. A weak signal.",
   },
   {
     key: "historyCoverage",

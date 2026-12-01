@@ -138,6 +138,18 @@ export interface Settings {
   "feature.risk_liquidity": boolean;
   "feature.risk_main_summary": boolean;
   "feature.risk_news": boolean;
+  "feature.risk_leaders": boolean;
+  "feature.risk_fed_odds": boolean;
+  "feature.risk_calendar": boolean;
+  "feature.risk_credit": boolean;
+  "feature.risk_sizing": boolean;
+  "feature.risk_track": boolean;
+  "feature.risk_rotation": boolean;
+  "feature.risk_breadth": boolean;
+  "feature.risk_crowding": boolean;
+  "feature.risk_brief": boolean;
+  "feature.risk_regime": boolean;
+  "feature.risk_season": boolean;
   historyCoverage: boolean;
   historyMoves: boolean;
   historyEvents: boolean;

@@ -1,9 +1,20 @@
+import { fetchNasdaqUniverse } from "../nasdaq";
 import { defaultSettings, enabledScans } from "../settings";
-import { writeRisk } from "../storage";
+import { dataDir, readMarketHistory, writeRisk } from "../storage";
 import { buildThemes } from "../themes";
 import type { Run } from "../types";
 import { buildRiskReport } from "./build";
+import { readdir, readFile } from "fs/promises";
+import path from "path";
+import { readCachedBars } from "../bar-cache";
+import { fillTrack, loadCalendar, loadFedOdds, writeRiskLog } from "./extras";
+import { breadthSnapshot } from "./breadth";
+import { volatilityRegime } from "./regime";
+import { sectorRotation } from "./rotation";
+import { seasonality } from "./season";
+import { themeHeatReading } from "./theme-heat";
 import { loadMacro } from "./fetch";
+import { pickThemeLeaders } from "./leaders";
 import { loadCloseMap } from "./prices";
 import type { BasketInput, RiskReport } from "./types";
 
@@ -29,14 +40,26 @@ const SECTORS: { symbol: string; name: string; fromYear: number }[] = [
 
 export async function refreshRisk(run: Run, now = new Date()): Promise<RiskReport> {
   const themes = buildThemes(run.stocks, run.priorMembers, enabledScans(defaultSettings));
+  let universe: { symbol: string; name: string; industry: string; price: number; dollarVolume: number }[] = [];
+  try {
+    universe = await fetchNasdaqUniverse();
+  } catch {
+    universe = [];
+  }
+  const leaders = themes.map((theme) => {
+    const scanSymbols = theme.stocks.map((stock) => stock.symbol);
+    const picked = pickThemeLeaders(theme.name, universe, scanSymbols);
+    const symbols = picked.length ? picked.map((row) => row.symbol) : scanSymbols;
+    return { theme: theme.name, id: theme.id, symbols };
+  });
   const baskets: BasketInput[] = [
     ...INDEXES.map((row) => ({ id: row.symbol.toLowerCase(), name: row.name, kind: "index" as const, symbols: [row.symbol] })),
     ...SECTORS.map((row) => ({ id: row.symbol.toLowerCase(), name: row.name, kind: "sector" as const, symbols: [row.symbol] })),
-    ...themes.map((theme) => ({
+    ...leaders.map((theme) => ({
       id: theme.id,
-      name: theme.name,
+      name: theme.theme,
       kind: "theme" as const,
-      symbols: theme.stocks.map((stock) => stock.symbol),
+      symbols: theme.symbols,
     })),
   ];
   const jobs: { symbol: string; asset: "stocks" | "etf"; fromYear: number }[] = [];
@@ -48,8 +71,10 @@ export async function refreshRisk(run: Run, now = new Date()): Promise<RiskRepor
   };
   for (const row of INDEXES) add(row.symbol, "etf", 1993);
   for (const row of SECTORS) add(row.symbol, "etf", row.fromYear);
-  for (const theme of themes) {
-    for (const stock of theme.stocks) add(stock.symbol, "stocks", 2004);
+  add("SMH", "etf", 2000);
+  add("XBI", "etf", 2006);
+  for (const theme of leaders) {
+    for (const symbol of theme.symbols) add(symbol, "stocks", 2004);
   }
 
   console.log(`Risk check: downloading ${jobs.length} price histories and the macro series.`);
@@ -66,13 +91,17 @@ export async function refreshRisk(run: Run, now = new Date()): Promise<RiskRepor
     prices,
     macro: macro.macro,
     baskets,
-    liquidity: themes.flatMap((theme) =>
-      theme.stocks.map((stock) => ({
-        symbol: stock.symbol,
-        name: stock.name,
-        theme: stock.theme,
-        dollarVolume: stock.dollarVolume,
-      })),
+    liquidity: leaders.flatMap((theme) =>
+      theme.symbols.map((symbol) => {
+        const fromScan = run.stocks.find((stock) => stock.symbol === symbol);
+        const fromList = universe.find((row) => row.symbol === symbol);
+        return {
+          symbol,
+          name: fromScan?.name ?? fromList?.name ?? symbol,
+          theme: theme.theme,
+          dollarVolume: fromScan?.dollarVolume ?? fromList?.dollarVolume ?? 0,
+        };
+      }),
     ),
     sources: macro.sources,
     warnings,
@@ -82,6 +111,64 @@ export async function refreshRisk(run: Run, now = new Date()): Promise<RiskRepor
   if (!market || market.months < 24) {
     throw new Error("Market prices did not download, so the saved risk check was left as it was.");
   }
+  if (!universe.length) report.warnings.push("The stock list did not download, so theme groups stayed on the names in today's scan.");
+  report.leaders = leaders.map((theme) => ({ theme: theme.theme, symbols: theme.symbols }));
+  const history = await readMarketHistory().catch(() => null);
+  const meeting = history?.upcoming.find((item) => /fed/i.test(item.name))?.date ?? null;
+  const midpoint = macro.macro.fed.at(-1)?.value ?? null;
+  const twoYear = macro.macro.y2.at(-1)?.value ?? null;
+  report.fedOdds = await loadFedOdds(midpoint, twoYear, meeting);
+  const calendar = await loadCalendar(report.asOf, leaders.flatMap((theme) => theme.symbols));
+  report.calendar = calendar.events;
+  if (meeting && !report.calendar.some((event) => event.kind === "fomc")) {
+    report.calendar.push({ date: meeting, name: "Fed decision", kind: "fomc", source: "Federal Reserve FOMC calendar", typical: null });
+    report.calendar.sort((a, b) => a.date.localeCompare(b.date));
+  }
+  report.calendarGaps = calendar.gaps;
+  const spyMove = report.betas.find((row) => row.id === "spy");
+  report.rotation = sectorRotation(prices, prices.SPY ?? []);
+  report.regime = volatilityRegime(macro.macro.vix, macro.macro.vix3m ?? []);
+  report.themeHeat = await Promise.all(
+    leaders.map(async (theme) =>
+      themeHeatReading(
+        theme.theme,
+        theme.symbols.map((symbol) => prices[symbol] ?? []),
+        await Promise.all(theme.symbols.map(async (symbol) => ((await readCachedBars(`risk-${symbol}`)) ?? []).map((bar) => bar.v))),
+      ),
+    ),
+  );
+  report.breadth = await breadthFromCache(prices.SPY?.map((point) => point.value) ?? []);
+  try {
+    const saved = JSON.parse(await readFile(path.join(dataDir, "cache", "hist-spx.json"), "utf8")) as { points?: { date: string; value: number }[] };
+    report.season = seasonality(saved.points ?? [], report.asOf);
+  } catch {
+    report.season = seasonality(prices.SPY ?? [], report.asOf);
+  }
+  fillTrack(
+    report,
+    macro.macro,
+    prices.SPY ?? [],
+    run.health?.label ?? null,
+    spyMove ? `Latest what-if uses the example sliders. SPY market beta ${spyMove.betas.market ?? "n/a"}.` : "What-if estimate was not saved.",
+  );
   await writeRisk(report);
+  await writeRiskLog(report);
   return report;
+}
+
+async function breadthFromCache(spy: number[]) {
+  const dir = path.join(dataDir, "cache");
+  const names = await readdir(dir).catch(() => [] as string[]);
+  const stocks: { closes: number[] }[] = [];
+  for (const name of names) {
+    if (!name.endsWith(".json") || name.startsWith("risk-") || name.startsWith("hist-")) continue;
+    try {
+      const saved = JSON.parse(await readFile(path.join(dir, name), "utf8")) as { bars?: { c?: number }[] };
+      const closes = (saved.bars ?? []).map((bar) => bar.c).filter((value): value is number => typeof value === "number" && value > 0);
+      if (closes.length >= 50) stocks.push({ closes });
+    } catch {
+      // Skip a bad cache file.
+    }
+  }
+  return breadthSnapshot(stocks, spy);
 }
