@@ -4,6 +4,38 @@ import type { FactorKey, Shock } from "./types";
 /** Estimates outside this band are clipped, and the row says "capped". */
 export const ESTIMATE_CAP = 0.15;
 
+/** Themes missing from every shock get one card note. Themes missing from only some shocks stay on those events. */
+export function themeOmissions(
+  events: { cells: { name: string; kind: string; ret: number | null }[] }[],
+): { always: string[]; byEvent: string[][] } {
+  const names = new Set<string>();
+  for (const event of events) {
+    for (const cell of event.cells) {
+      if (cell.kind === "theme") names.add(cell.name);
+    }
+  }
+  const always: string[] = [];
+  const partial = new Set<string>();
+  for (const name of names) {
+    let shown = 0;
+    let missing = 0;
+    for (const event of events) {
+      const cell = event.cells.find((item) => item.kind === "theme" && item.name === name);
+      if (!cell) continue;
+      if (cell.ret == null) missing += 1;
+      else shown += 1;
+    }
+    if (shown === 0 && missing > 0) always.push(name);
+    else if (shown > 0 && missing > 0) partial.add(name);
+  }
+  const byEvent = events.map((event) =>
+    event.cells
+      .filter((cell) => cell.kind === "theme" && cell.ret == null && partial.has(cell.name))
+      .map((cell) => cell.name),
+  );
+  return { always, byEvent };
+}
+
 export const PAST_SHOCKS: { id: string; name: string }[] = [
   { id: "gfc-2008", name: "2008 financial crisis" },
   { id: "covid-2020", name: "COVID crash" },

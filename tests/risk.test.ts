@@ -23,6 +23,7 @@ import {
   scenarioEstimate,
   stressBarWidth,
   tenYearPercent,
+  themeOmissions,
   whatIfShock,
 } from "../lib/risk/desk";
 import { parseSettings } from "../lib/settings";
@@ -249,6 +250,17 @@ describe("theme stretch", () => {
     );
     expect(result.ret).toBeNull();
     expect(result.n).toBe(1);
+  });
+
+  it("notes a theme once when it is left off every shock", () => {
+    const cell = (name: string, ret: number | null) => ({ name, kind: "theme", ret });
+    const notes = themeOmissions([
+      { cells: [cell("Software", null), cell("Biotech", null)] },
+      { cells: [cell("Software", -0.03), cell("Biotech", null)] },
+      { cells: [cell("Software", -0.2), cell("Biotech", null)] },
+    ]);
+    expect(notes.always).toEqual(["Biotech"]);
+    expect(notes.byEvent).toEqual([["Software"], [], []]);
   });
 });
 

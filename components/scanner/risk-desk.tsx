@@ -12,6 +12,7 @@ import {
   liquidityRating,
   plainSpan,
   riskMoveTone,
+  themeOmissions,
   scenarioEstimate,
   signedFromPhrase,
   stressBarWidth,
@@ -330,6 +331,7 @@ function StressCard({ report, history }: { report: RiskReport; history: HistoryR
     const row = byId.get(item.id);
     return row ? { ...item, row } : null;
   }).filter((item): item is { id: string; name: string; row: RiskReport["stress"][number] } => item != null);
+  const omissions = themeOmissions(events.map((event) => event.row));
   if (!events.length) {
     return (
       <section className="rc-card">
@@ -346,9 +348,14 @@ function StressCard({ report, history }: { report: RiskReport; history: HistoryR
         get back. Past results are not a promise of the future.
       </p>
       <p className="scale-note">All bars use the same scale, from 0 to an 80% move, so you can compare one shock to another.</p>
-      {events.map((event) => (
-        <ShockEvent key={event.id} event={event} history={history} />
+      {events.map((event, index) => (
+        <ShockEvent key={event.id} event={event} history={history} missing={omissions.byEvent[index] ?? []} />
       ))}
+      {omissions.always.length ? (
+        <p className="source">
+          Some themes are left off a past shock when fewer than half of today&apos;s stocks in that theme (or fewer than 3) were trading then.
+        </p>
+      ) : null}
       <p className="source">
         Peak to trough moves from the free US price files. Recovery is how many sessions SPY took to get back to its old high, when that is in the file.
       </p>
@@ -373,14 +380,15 @@ function shockRows(cells: StressCell[], spyRecovery: number | null | undefined) 
 function ShockEvent({
   event,
   history,
+  missing,
 }: {
   event: { id: string; name: string; row: RiskReport["stress"][number] };
   history: HistoryReport | null;
+  missing: string[];
 }) {
   const saved = history?.events.find((item) => item.id === event.id);
   const spyRecovery = saved ? saved.recoverySessions : undefined;
   const bars = shockRows(event.row.cells, spyRecovery);
-  const missing = event.row.cells.filter((cell) => cell.kind === "theme" && cell.ret == null).map((cell) => cell.name);
   return (
     <article className="shock">
       <div className="shock-head">
@@ -400,9 +408,11 @@ function ShockEvent({
           ) : null}
         </div>
       ))}
-      {missing.length ? (
-        <p className="source">{missing.join(" and ")} had no prices for this stretch, so {missing.length === 1 ? "it is" : "they are"} left off.</p>
-      ) : null}
+      {missing.map((name) => (
+        <p className="source" key={name}>
+          {name}: too few of today&apos;s stocks were trading then
+        </p>
+      ))}
     </article>
   );
 }
