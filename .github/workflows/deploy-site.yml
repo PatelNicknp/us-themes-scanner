@@ -34,3 +34,11 @@ jobs:
         env:
           SITE_DEPLOY_TOKEN: ${{ secrets.SITE_DEPLOY_TOKEN }}
         run: bash scripts/publish-site.sh
+      # One push asks the repo owner to commit the cron. GitHub will not fire a
+      # schedule whose last editor is the cursoragent account. Ordinary pushes
+      # do not take this step.
+      - name: Attribute the schedule to the repo owner
+        if: contains(github.event.head_commit.message, '[attribute-schedule]')
+        env:
+          SITE_DEPLOY_TOKEN: ${{ secrets.SITE_DEPLOY_TOKEN }}
+        run: bash scripts/attribute-schedule.sh

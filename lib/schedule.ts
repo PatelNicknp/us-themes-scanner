@@ -80,6 +80,25 @@ export function getUsSession(date: Date): SessionName {
   return "closed";
 }
 
+/** "2026-12-01-05" for 5:00–5:59 AM Pacific. Used so one hour is not scanned twice. */
+export function pacificHourKey(date: Date): string {
+  const p = pacificParts(date);
+  return `${pacificDateKey(date)}-${String(p.hour).padStart(2, "0")}`;
+}
+
+/**
+ * Weekday scans from 5:30 AM through 1:30 PM Pacific.
+ * GitHub fires each hour twice, once for standard time and once for daylight time.
+ * Only the half hour that is really :20–:40 Pacific runs, so the other clock is skipped
+ * and a run cannot land on the 6:45 AM open check.
+ */
+export function shouldRunHourlyScan(date: Date): boolean {
+  const p = pacificParts(date);
+  if (p.weekday === "Sat" || p.weekday === "Sun") return false;
+  if (p.hour < 5 || p.hour > 13) return false;
+  return p.minute >= 20 && p.minute <= 40;
+}
+
 export type ScheduledKind = "morning" | "open-check";
 
 /**

@@ -10,12 +10,14 @@ It uses free public prices only. There is no API key, no TradingView, and no ale
 
 ## The weekday clock
 
-GitHub Actions runs the scan on weekdays:
+GitHub Actions runs the scan on weekdays, every hour on the half hour from 5:30 AM through 1:30 PM Pacific:
 
-- Morning scan: 5:30 AM Pacific
-- After-the-open check: 6:45 AM Pacific
+- 5:30, 6:30, 7:30, 8:30, 9:30, 10:30, and 11:30 AM
+- 12:30 and 1:30 PM
 
-Pacific time shifts by an hour in daylight saving, and the clock in GitHub is UTC, so each run is listed twice in `.github/workflows/morning-scan.yml`. The scripts check the real Pacific time and skip the extra slot.
+The open check stays at 6:45 AM Pacific, a little after the 6:30 AM open. That run does not scan again.
+
+Pacific time shifts by an hour in daylight saving, and the clock in GitHub is UTC, so each run is listed twice in `.github/workflows/morning-scan.yml`. The scripts check the real Pacific time and skip the extra slot, and a second start in the same hour does not scan again.
 
 That job saves the new numbers in this private repo, builds the page, and publishes it. A second job, `.github/workflows/deploy-site.yml`, publishes the page again whenever the code on `main` changes. It does not run a scan.
 
