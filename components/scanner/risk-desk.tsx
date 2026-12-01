@@ -1,0 +1,539 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import type { HistoryReport } from "@/lib/history/types";
+import {
+  FACTOR_COLUMNS,
+  WHATIF_EXAMPLE,
+  crowdingPairs,
+  factorChip,
+  heatStyle,
+  liquidityRating,
+  stressBarWidth,
+  weatherMeans,
+} from "@/lib/risk/desk";
+import { scenarioImpact } from "@/lib/risk/math";
+import type { BetaRow, FactorKey, MacroCard, RiskReport, Shock } from "@/lib/risk/types";
+import { percentText } from "@/lib/risk/words";
+import type { Settings } from "@/lib/types";
+
+const FACTOR_LABEL: Record<string, string> = {
+  rates: "Rates",
+  oil: "Oil",
+  inflation: "Inflation",
+  dollar: "Dollar",
+  credit: "Credit",
+  vix: "VIX",
+};
+
+function cardOf(report: RiskReport, id: string): MacroCard | undefined {
+  return report.macro.find((card) => card.id === id);
+}
+
+function firstNumber(text: string): number | null {
+  const match = text.replace(/,/g, "").match(/-?\d+(\.\d+)?/);
+  return match ? Number(match[0]) : null;
+}
+
+function toneClass(tone: MacroCard["tone"]): string {
+  if (tone === "up") return "up";
+  if (tone === "down") return "dn";
+  return "flat";
+}
+
+function shortName(name: string): string {
+  if (/US market|^SPY$/i.test(name)) return "SPY";
+  if (/Nasdaq/i.test(name)) return "QQQ";
+  if (/Small/i.test(name)) return "IWM";
+  if (name.length <= 4) return name;
+  return name.slice(0, 3);
+}
+
+function recoveryText(ret: number, sessions: number | null): string {
+  if (ret > 0) return "Was up in this stretch";
+  if (sessions == null) return "Not back to the old high in this file";
+  return `${sessions} sessions to get back`;
+}
+
+export function RiskSummaryCard({ report }: { report: RiskReport }) {
+  const word = report.weather.label.toLowerCase();
+  const reason = report.weather.reasons[0] ?? "A few stress measures are worth a look.";
+  return (
+    <a href="/risk" className={`risk-summary ${word}`}>
+      <span className={`rs-word ${word}`}>{report.weather.label}</span>
+      <div className="rs-body">
+        <div className="rs-k">Risk check</div>
+        <div className="rs-why">{reason}</div>
+        <div className="rs-means">What this means: {weatherMeans(report.weather.label)}</div>
+      </div>
+      <span className="chev" aria-hidden="true">›</span>
+    </a>
+  );
+}
+
+export function RiskDesk({
+  report,
+  history,
+  settings,
+}: {
+  report: RiskReport;
+  history: HistoryReport | null;
+  settings: Settings;
+}) {
+  const on =
+    settings["feature.risk_weather"] ||
+    settings["feature.risk_factors"] ||
+    settings["feature.risk_stress"] ||
+    settings["feature.risk_whatif"] ||
+    settings["feature.risk_var"] ||
+    settings["feature.risk_correlation"] ||
+    settings["feature.risk_liquidity"];
+  return (
+    <>
+      {on ? null : <p className="cards-off">All Risk check cards are turned off in Settings.</p>}
+      {settings["feature.risk_weather"] ? <WeatherCard report={report} /> : null}
+      {settings["feature.risk_factors"] ? <FactorCard report={report} /> : null}
+      {settings["feature.risk_stress"] ? <StressCard history={history} /> : null}
+      {settings["feature.risk_whatif"] ? <WhatIfCard report={report} /> : null}
+      {settings["feature.risk_var"] ? <BadDayCard report={report} /> : null}
+      {settings["feature.risk_correlation"] ? <HeatCard report={report} /> : null}
+      {settings["feature.risk_liquidity"] ? <LiquidityCard report={report} /> : null}
+    </>
+  );
+}
+
+function WeatherCard({ report }: { report: RiskReport }) {
+  const word = report.weather.label.toLowerCase();
+  const tiles = [
+    ["oil", "Oil", "WTI, dollars a barrel"],
+    ["cpi", "CPI", "Inflation"],
+    ["fed", "Fed funds", "Policy rate"],
+    ["curve", "Yield curve", "10-year minus 2-year"],
+    ["credit", "Credit spreads", "Extra yield on company bonds"],
+    ["vix", "VIX", "Stock market fear gauge"],
+    ["dollar", "US dollar", "Dollar index"],
+    ["gpr", "World news risk", "Geopolitical risk index"],
+  ] as const;
+  return (
+    <section className="rc-card">
+      <h2>Risk weather</h2>
+      <div className={`weather-hero ${word}`}>
+        <div className="weather-word">{report.weather.label}</div>
+        <p className="weather-lead">{report.weather.reasons[0] ?? "Checking the stress measures."}</p>
+      </div>
+      <p className="means">
+        <strong>What this means:</strong> {weatherMeans(report.weather.label)}
+      </p>
+      <ul className="reasons">
+        {report.weather.reasons.slice(1).map((reason) => (
+          <li key={reason}>{reason}</li>
+        ))}
+      </ul>
+      <div className="tiles">
+        {tiles.map(([id, name, hint]) => {
+          const card = cardOf(report, id);
+          const missing = !card || card.level === "Not available";
+          return (
+            <div className="tile" key={id}>
+              <div className="tk">{name}</div>
+              <div className="thint">{hint}</div>
+              {missing ? (
+                <div className="missing">No figure yet</div>
+              ) : (
+                <>
+                  <div className="tv">{card.level}</div>
+                  <div className="tch">
+                    <span className={toneClass(card.tone)}>{card.trend}</span>
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="source">
+        Oil: WTI futures. Inflation: BLS. Fed funds: New York Fed. Yields: US Treasury. VIX: Cboe. Dollar: ICE dollar index. World news risk: Caldara and Iacoviello. Credit spreads did not download. Figures are delayed, and CPI is from the last official report.
+      </p>
+    </section>
+  );
+}
+
+function FactorCard({ report }: { report: RiskReport }) {
+  const groups: { label: string; rows: BetaRow[] }[] = [
+    { label: "Market", rows: report.betas.filter((row) => row.kind === "index") },
+    { label: "Sectors", rows: report.betas.filter((row) => row.kind === "sector") },
+    { label: "Today's themes", rows: report.betas.filter((row) => row.kind === "theme") },
+  ];
+  return (
+    <section className="rc-card">
+      <h2>What they move with</h2>
+      <p className="means">
+        <strong>What this means:</strong> High means this group usually moves a lot when that thing jumps. An up arrow
+        means they often move the same way. A down arrow means they often move the opposite way.
+      </p>
+      <table className="factor-table">
+        <thead>
+          <tr>
+            <th className="name" />
+            {FACTOR_COLUMNS.map((col) => (
+              <th key={col.key}>{col.label}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {groups.flatMap((group) =>
+            group.rows.length
+              ? [
+                  <tr className="group" key={group.label}>
+                    <td colSpan={7}>{group.label}</td>
+                  </tr>,
+                  ...group.rows.map((row) => (
+                    <tr key={row.id}>
+                      <td className="name">{row.name}</td>
+                      {FACTOR_COLUMNS.map((col) => (
+                        <td key={col.key}>
+                          <Chip beta={row.betas[col.key]} factor={col.key} />
+                        </td>
+                      ))}
+                    </tr>
+                  )),
+                ]
+              : [],
+          )}
+        </tbody>
+      </table>
+      <div className="factor-stack">
+        {groups.map((group) =>
+          group.rows.length ? (
+            <div key={group.label}>
+              <div className="f-group-label">{group.label}</div>
+              {group.rows.map((row) => (
+                <div className="frow" key={row.id}>
+                  <div className="frow-name">{row.name}</div>
+                  <div className="frow-chips">
+                    {FACTOR_COLUMNS.map((col) => (
+                      <Chip key={col.key} beta={row.betas[col.key]} factor={col.key} named />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null,
+        )}
+      </div>
+      {report.betas.some((row) => row.kind === "theme") ? null : (
+        <p className="source">No themes passed the filters this morning, so there is no theme risk to show.</p>
+      )}
+      <p className="source">Estimated from how these groups moved with free public data over the last 36 months. A dash means that series was missing.</p>
+    </section>
+  );
+}
+
+function Chip({ beta, factor, named = false }: { beta: number | undefined; factor: FactorKey; named?: boolean }) {
+  const chip = factorChip(factor, beta);
+  if (!chip) return <span className="fchip low">{named ? `${FACTOR_LABEL[factor]} ` : ""}n/a</span>;
+  return (
+    <span className={`fchip ${chip.level}`}>
+      {named ? <span className="fname">{FACTOR_LABEL[factor]}</span> : null}
+      {chip.word}
+      {chip.arrow ? <span className="arr">{chip.arrow}</span> : null}
+    </span>
+  );
+}
+
+function StressCard({ history }: { history: HistoryReport | null }) {
+  const events = (history?.events ?? []).filter((event) => event.spx != null);
+  if (!history) {
+    return (
+      <section className="rc-card">
+        <h2>How they held up in past shocks</h2>
+        <div className="note-bar">This card could not load. Free data was late or missing.</div>
+      </section>
+    );
+  }
+  return (
+    <section className="rc-card">
+      <h2>How they held up in past shocks</h2>
+      <p className="means">
+        <strong>What this means:</strong> This is how these groups fell in past bad stretches, and how long they took to
+        get back. Past results are not a promise of the future.
+      </p>
+      <p className="scale-note">All bars use the same scale, from 0 to an 80% move, so you can compare one shock to another.</p>
+      {events.map((event) => (
+        <article className="shock" key={event.id}>
+          <div className="shock-head">
+            <div className="shock-name">{event.name}</div>
+            <div className="shock-dates">
+              {event.start} to {event.end}
+            </div>
+          </div>
+          <Bar name="SPY" ret={event.spx} recovery={event.recoverySessions} />
+          {event.assets.map((asset) => (
+            <Bar key={asset.id} name={asset.name} ret={asset.ret} recovery={null} />
+          ))}
+          <p className="source">Markets and themes without prices for this stretch are left off. No number is filled in for them.</p>
+        </article>
+      ))}
+      <p className="source">Peak to trough moves from the free price files. Recovery is how many sessions the US market took to get back to its old high, when that is in the file.</p>
+    </section>
+  );
+}
+
+function Bar({ name, ret, recovery }: { name: string; ret: number | null; recovery: number | null }) {
+  if (ret == null) return null;
+  return (
+    <div className="bar-row">
+      <div className="bar-name">{name}</div>
+      <div className="bar-track">
+        <div className={`bar-fill ${ret >= 0 ? "up" : "dn"}`} style={{ width: `${stressBarWidth(ret)}%` }} />
+      </div>
+      <div className={`bar-pct ${ret >= 0 ? "up" : "dn"}`}>{percentText(ret, 1)}</div>
+      <div className="bar-rec">{recoveryText(ret, recovery)}</div>
+    </div>
+  );
+}
+
+function WhatIfCard({ report }: { report: RiskReport }) {
+  const oilNow = firstNumber(cardOf(report, "oil")?.level ?? "");
+  const vixNow = firstNumber(cardOf(report, "vix")?.level ?? "");
+  const y10Now = firstNumber(cardOf(report, "curve")?.level ?? "");
+  const today = {
+    oil: oilNow ?? WHATIF_EXAMPLE.oilDollars,
+    cpi: 0,
+    fed: 0,
+    y10: y10Now ?? WHATIF_EXAMPLE.tenYearPercent,
+    gpr: 0,
+    vix: vixNow ?? WHATIF_EXAMPLE.vixLevel,
+  };
+  const start = {
+    oil: WHATIF_EXAMPLE.oilDollars,
+    cpi: WHATIF_EXAMPLE.cpiSurprisePp,
+    fed: WHATIF_EXAMPLE.fedBps,
+    y10: WHATIF_EXAMPLE.tenYearPercent,
+    gpr: WHATIF_EXAMPLE.gprExtraPoints,
+    vix: WHATIF_EXAMPLE.vixLevel,
+  };
+  const [level, setLevel] = useState(start);
+  const shock: Shock = useMemo(
+    () => ({
+      oil: today.oil > 0 ? level.oil / today.oil - 1 : 0,
+      inflation: level.cpi,
+      fed: level.fed / 100,
+      rates: level.y10 - today.y10,
+      gpr: level.gpr,
+      vix: level.vix - today.vix,
+    }),
+    [level, today.oil, today.y10, today.vix],
+  );
+  const rows = report.betas.map((row) => ({ ...row, impact: scenarioImpact(row.betas, shock).impact }));
+  const world =
+    level.gpr >= 20 ? "Spike" : level.gpr >= 8 ? "Elevated" : "Steady";
+  return (
+    <section className="rc-card">
+      <h2>What if something jumps?</h2>
+      <p className="means">
+        <strong>What this means:</strong> Move a slider to see a rough guess of how these groups might react. This is a
+        simple sketch, not a forecast.
+      </p>
+      <div className="note-bar">
+        Example what-if, not a forecast. Oil at ${level.oil.toFixed(0)}, CPI {level.cpi >= 0 ? "+" : ""}
+        {level.cpi.toFixed(1)} points, Fed {level.fed === 0 ? "no change" : `${level.fed} bp`}, the 10-year at{" "}
+        {level.y10.toFixed(2)}%, world news {world}, VIX {level.vix.toFixed(0)}.
+      </div>
+      <div className="slider-grid">
+        <Slider name="Oil" min={50} max={120} step={1} value={level.oil} shown={`$${level.oil.toFixed(0)}`} now={`Now $${today.oil.toFixed(2)}`} onChange={(value) => setLevel({ ...level, oil: value })} />
+        <Slider name="CPI surprise" min={-0.6} max={0.6} step={0.1} value={level.cpi} shown={`${level.cpi >= 0 ? "+" : ""}${level.cpi.toFixed(1)} pts`} now="Now: as expected is 0" onChange={(value) => setLevel({ ...level, cpi: value })} />
+        <Slider name="Fed move" min={-50} max={50} step={5} value={level.fed} shown={level.fed === 0 ? "no change" : `${level.fed} bp`} now="Now: no change" onChange={(value) => setLevel({ ...level, fed: value })} />
+        <Slider name="10-year yield" min={3} max={5.5} step={0.05} value={level.y10} shown={`${level.y10.toFixed(2)}%`} now={`Now ${today.y10.toFixed(2)}%`} onChange={(value) => setLevel({ ...level, y10: value })} />
+        <Slider name="World news risk" min={0} max={40} step={5} value={level.gpr} shown={world} now="Now: no extra spike" onChange={(value) => setLevel({ ...level, gpr: value })} />
+        <Slider name="VIX" min={12} max={40} step={1} value={level.vix} shown={level.vix.toFixed(0)} now={`Now ${today.vix.toFixed(1)}`} onChange={(value) => setLevel({ ...level, vix: value })} />
+      </div>
+      <button type="button" className="reset-btn" onClick={() => setLevel(today)}>
+        Reset to today
+      </button>
+      <div className="est-head">
+        <h3>Estimated move</h3>
+        <span className="tag-rough">Rough estimate</span>
+      </div>
+      {rows.map((row) => (
+        <div className="bar-row" key={row.id}>
+          <div className="bar-name">{row.name}</div>
+          <div className="bar-track">
+            <div className={`bar-fill ${row.impact >= 0 ? "up" : "dn"}`} style={{ width: `${stressBarWidth(row.impact)}%` }} />
+          </div>
+          <div className={`bar-pct ${row.impact >= 0 ? "up" : "dn"}`}>{percentText(row.impact, 1)}</div>
+          <div className="bar-rec" />
+        </div>
+      ))}
+      <p className="source">Rough linear sketch using the factor links above. Not a model of the whole market.</p>
+    </section>
+  );
+}
+
+function Slider({
+  name,
+  min,
+  max,
+  step,
+  value,
+  shown,
+  now,
+  onChange,
+}: {
+  name: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  shown: string;
+  now: string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="slider">
+      <div className="slider-top">
+        <span className="slider-name">{name}</span>
+        <span className="slider-val">{shown}</span>
+      </div>
+      <input type="range" min={min} max={max} step={step} value={value} aria-label={name} onChange={(event) => onChange(Number(event.target.value))} />
+      <div className="slider-now">{now}</div>
+    </label>
+  );
+}
+
+function BadDayCard({ report }: { report: RiskReport }) {
+  const rows = report.loss.filter((row) => row.kind === "index" || row.kind === "theme" || row.kind === "sector");
+  return (
+    <section className="rc-card">
+      <h2>Bad-day risk</h2>
+      <p className="means">
+        <strong>What this means:</strong> This is a simple estimate from recent ups and downs. It is not a promise, and
+        it does not say what will happen tomorrow.
+      </p>
+      {rows.map((row) => {
+        const bad = row.hist.d1_95;
+        const worse = row.hist.es1_95;
+        return (
+          <article className="badday" key={row.id}>
+            <div className="badday-name">{row.name}</div>
+            <p>
+              On a bad day (1 in 20), {row.name} could drop about {bad == null ? "an unknown amount" : `${(bad * 100).toFixed(1)}%`}. On
+              the worst of those days, about {worse == null ? "an unknown amount" : `${(worse * 100).toFixed(1)}%`}.
+            </p>
+            <div className="terms">
+              1-day 95% VaR {bad == null ? "—" : `${(bad * 100).toFixed(1)}%`} · Expected shortfall{" "}
+              {worse == null ? "—" : `${(worse * 100).toFixed(1)}%`}
+            </div>
+          </article>
+        );
+      })}
+      <p className="source">From recent daily moves in delayed prices, about the last three years. The small print is 1-day 95% VaR and expected shortfall.</p>
+    </section>
+  );
+}
+
+function HeatCard({ report }: { report: RiskReport }) {
+  const { labels, values } = report.correlation;
+  const warning = crowdingPairs(labels, values);
+  return (
+    <section className="rc-card">
+      <h2>Do they move together?</h2>
+      <p className="means">
+        <strong>What this means:</strong> Darker teal means these two usually rise and fall together. If many boxes are
+        dark, a shock can hit several themes at once.
+      </p>
+      {warning ? <div className="note-bar">{warning}</div> : null}
+      <div className="heat-wrap">
+        <table className="heat-table">
+          <thead>
+            <tr>
+              <th className="lab" />
+              {labels.map((label) => (
+                <th key={label.id}>
+                  <span className="heat-full">{label.name}</span>
+                  <span className="heat-short">{shortName(label.name)}</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {labels.map((label, row) => (
+              <tr key={label.id}>
+                <td className="lab">
+                  <span className="heat-full">{label.name}</span>
+                  <span className="heat-short">{shortName(label.name)}</span>
+                </td>
+                {values[row].map((value, col) => {
+                  const style = value == null ? undefined : heatStyle(value);
+                  return (
+                    <td key={labels[col].id} className="heat-cell" style={style}>
+                      {value == null ? "—" : value.toFixed(2)}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="heat-legend">
+        <span>Move apart</span>
+        <div className="heat-scale">
+          <span style={{ background: "#f4f7f8" }} />
+          <span style={{ background: "#d2e4e8" }} />
+          <span style={{ background: "#8bb4bc" }} />
+          <span style={{ background: "#3d7a86" }} />
+          <span style={{ background: "#0f4c5c" }} />
+        </div>
+        <span>Move together</span>
+      </div>
+      <p className="source">From daily prices over the last 60 sessions. {report.crowding}</p>
+    </section>
+  );
+}
+
+function LiquidityCard({ report }: { report: RiskReport }) {
+  const byTheme = new Map<string, { volume: number; days: number }>();
+  for (const row of report.liquidity) {
+    const prev = byTheme.get(row.theme) ?? { volume: 0, days: 0 };
+    byTheme.set(row.theme, { volume: prev.volume + row.dollarVolume, days: Math.max(prev.days, row.days) });
+  }
+  const rows = [...byTheme.entries()];
+  return (
+    <section className="rc-card">
+      <h2>Easy to get in and out?</h2>
+      <p className="means">
+        <strong>What this means:</strong> This looks at how much is traded. It is for the theme as a group, not for one
+        stock. Tight means a $100,000 sale would take longer than a couple of days at 10% of normal daily volume.
+      </p>
+      {rows.length ? (
+        <>
+          <div className="liq-head">
+            <div>Theme</div>
+            <div>Dollar volume</div>
+            <div>Typical spread</div>
+            <div>Getting in and out</div>
+          </div>
+          {rows.map(([name, row]) => {
+            const rating = liquidityRating(row.days);
+            const vol = row.volume >= 1e9 ? `$${(row.volume / 1e9).toFixed(1)}B a day` : `$${Math.round(row.volume / 1e6)}M a day`;
+            return (
+              <div className="liq-row" key={name}>
+                <div className="liq-name">{name}</div>
+                <div className="liq-vol">{vol}</div>
+                <div className="liq-spd">No spread figure</div>
+                <div className="liq-meta">{vol} · no spread figure</div>
+                <div>
+                  <span className={`rate ${rating.toLowerCase()}`}>{rating}</span>
+                </div>
+              </div>
+            );
+          })}
+        </>
+      ) : (
+        <p className="source">No themes passed the filters this morning, so there is no theme risk to show.</p>
+      )}
+      <p className="source">Dollar volume from the morning scan. A typical buy-sell spread is not in the free data, so that column is left blank.</p>
+    </section>
+  );
+}

@@ -129,13 +129,15 @@ export interface Settings {
   pullbackBadge: boolean;
   watchlists: boolean;
   marketHealth: boolean;
-  riskFactors: boolean;
-  riskStress: boolean;
-  riskScenarios: boolean;
-  riskVar: boolean;
-  riskCorrelation: boolean;
-  riskLiquidity: boolean;
-  riskMacro: boolean;
+  "feature.risk_weather": boolean;
+  "feature.risk_factors": boolean;
+  "feature.risk_stress": boolean;
+  "feature.risk_whatif": boolean;
+  "feature.risk_var": boolean;
+  "feature.risk_correlation": boolean;
+  "feature.risk_liquidity": boolean;
+  "feature.risk_main_summary": boolean;
+  "feature.risk_news": boolean;
   historyCoverage: boolean;
   historyMoves: boolean;
   historyEvents: boolean;
@@ -144,8 +146,6 @@ export interface Settings {
   historyDaily: boolean;
   historyUpcoming: boolean;
   historyToday: boolean;
-  /** feature.risk_news */
-  riskNews: boolean;
 }
 
 export interface StatusFile {

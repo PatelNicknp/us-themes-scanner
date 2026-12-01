@@ -13,6 +13,7 @@ import {
   windowReturn,
 } from "../lib/risk/math";
 import type { Point, RiskInput } from "../lib/risk/types";
+import { factorChip, stressBarWidth } from "../lib/risk/desk";
 import { parseSettings } from "../lib/settings";
 
 function monthEnd(index: number): string {
@@ -196,11 +197,23 @@ describe("geopolitical workbook", () => {
   });
 });
 
+describe("risk desk", () => {
+  it("uses one 80% scale for stress bars", () => {
+    expect(stressBarWidth(-0.8)).toBe(100);
+    expect(stressBarWidth(-0.4)).toBeCloseTo(50, 5);
+    expect(stressBarWidth(0.086)).toBeCloseTo(10.75, 1);
+    expect(factorChip("oil", 0.42)?.level).toBe("high");
+    expect(factorChip("oil", 0.42)?.arrow).toBe("↑");
+    expect(factorChip("credit", undefined)).toBeNull();
+  });
+});
+
 describe("settings", () => {
   it("keeps the risk switches on when an older cookie omits them", () => {
     const settings = parseSettings(JSON.stringify({ scanGappers: false }));
     expect(settings.scanGappers).toBe(false);
-    expect(settings.riskFactors).toBe(true);
-    expect(settings.riskMacro).toBe(true);
+    expect(settings["feature.risk_factors"]).toBe(true);
+    expect(settings["feature.risk_weather"]).toBe(true);
+    expect(settings["feature.risk_main_summary"]).toBe(true);
   });
 });

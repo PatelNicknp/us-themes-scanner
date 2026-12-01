@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { present, scansOffNote } from "@/lib/present";
-import { anyRiskOn } from "@/lib/settings";
 import type { RiskReport } from "@/lib/risk/types";
 import type { Run, Settings, StatusFile } from "@/lib/types";
-import { Footer, Header, StaleBanner } from "./chrome";
+import { Footer, Header, PageNav, StaleBanner } from "./chrome";
+import { RiskSummaryCard } from "./risk-desk";
 import { HealthStrip } from "./health-strip";
 import { OpenPanel } from "./open-panel";
 import { ThemeList } from "./theme-list";
@@ -29,14 +28,15 @@ export function HomeScreen({
   const showStale = !!status && !status.lastAttemptOk && !run.example;
 
   return (
-    <main className="page">
+    <main className="page desk">
       <Header run={run} />
+      <PageNav current="themes" />
       <StaleBanner failed={showStale} error={status?.lastError} when={run.ranAtLabel} />
       {run.warnings.length ? <p className="note">{run.warnings.join(" ")}</p> : null}
       {settings.marketHealth ? (
         <HealthStrip health={run.health} sessionDate={run.sessionDate} ranAt={run.ranAt} />
       ) : null}
-      {anyRiskOn(settings) ? <RiskTeaser risk={risk} showWeather={settings.riskMacro} /> : null}
+      {settings["feature.risk_main_summary"] && risk ? <RiskSummaryCard report={risk} /> : null}
 
       <section className="block">
         <h2>Themes this morning</h2>
@@ -70,27 +70,4 @@ export function HomeScreen({
       <Footer example={run.example} />
     </main>
   );
-}
-
-function RiskTeaser({ risk, showWeather }: { risk: RiskReport | null; showWeather: boolean }) {
-  const headline = showWeather && risk ? risk.weather.label : "Market, sectors, and themes";
-  const detail =
-    showWeather && risk
-      ? risk.weather.reasons[0]
-      : risk
-        ? "Factor exposure, past shocks, loss estimates, and the macro dashboard."
-        : "It runs with the morning scan and has not been saved yet.";
-  return (
-    <Link href="/risk" className="card risk-link" data-risk-section="teaser">
-      <p className="kicker">Risk check</p>
-      <h2 className={showWeather && risk ? weatherClass(risk.weather.label) : undefined}>{headline}</h2>
-      <p className="quiet">{detail}</p>
-    </Link>
-  );
-}
-
-function weatherClass(label: RiskReport["weather"]["label"]): string {
-  if (label === "Calm") return "weather-calm";
-  if (label === "Stormy") return "weather-stormy";
-  return "weather-watch";
 }

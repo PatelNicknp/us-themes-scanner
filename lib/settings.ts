@@ -9,13 +9,15 @@ export const defaultSettings: Settings = {
   pullbackBadge: true,
   watchlists: true,
   marketHealth: true,
-  riskFactors: true,
-  riskStress: true,
-  riskScenarios: true,
-  riskVar: true,
-  riskCorrelation: true,
-  riskLiquidity: true,
-  riskMacro: true,
+  "feature.risk_weather": true,
+  "feature.risk_factors": true,
+  "feature.risk_stress": true,
+  "feature.risk_whatif": true,
+  "feature.risk_var": true,
+  "feature.risk_correlation": true,
+  "feature.risk_liquidity": true,
+  "feature.risk_main_summary": true,
+  "feature.risk_news": true,
   historyCoverage: true,
   historyMoves: true,
   historyEvents: true,
@@ -24,18 +26,19 @@ export const defaultSettings: Settings = {
   historyDaily: true,
   historyUpcoming: true,
   historyToday: true,
-  riskNews: true,
 };
 
 export function anyRiskOn(settings: Settings): boolean {
   return (
-    settings.riskFactors ||
-    settings.riskStress ||
-    settings.riskScenarios ||
-    settings.riskVar ||
-    settings.riskCorrelation ||
-    settings.riskLiquidity ||
-    settings.riskMacro ||
+    settings["feature.risk_weather"] ||
+    settings["feature.risk_factors"] ||
+    settings["feature.risk_stress"] ||
+    settings["feature.risk_whatif"] ||
+    settings["feature.risk_var"] ||
+    settings["feature.risk_correlation"] ||
+    settings["feature.risk_liquidity"] ||
+    settings["feature.risk_main_summary"] ||
+    settings["feature.risk_news"] ||
     settings.historyCoverage ||
     settings.historyMoves ||
     settings.historyEvents ||
@@ -43,8 +46,7 @@ export function anyRiskOn(settings: Settings): boolean {
     settings.historyChart ||
     settings.historyDaily ||
     settings.historyUpcoming ||
-    settings.historyToday ||
-    settings.riskNews
+    settings.historyToday
   );
 }
 
@@ -125,46 +127,58 @@ export const SWITCHES: { key: keyof Settings; group: string; title: string; body
     body: "SPY, QQQ, and how many liquid stocks are above the 50-day line.",
   },
   {
-    key: "riskFactors",
+    key: "feature.risk_weather",
     group: "Risk check",
-    title: "Factor exposure",
-    body: "How much the market, each sector, and today's themes have moved with oil, rates, inflation, the dollar, credit, the VIX, the Fed, and geopolitical risk.",
+    title: "Risk weather",
+    body: "The Calm, Watch, or Stormy summary and the market tiles.",
   },
   {
-    key: "riskStress",
+    key: "feature.risk_factors",
     group: "Risk check",
-    title: "Past stress",
-    body: "What those same groups did in past shocks, from 2008 through the April 2025 tariff week.",
+    title: "What they move with",
+    body: "How sectors and themes usually move with rates, oil, and more.",
   },
   {
-    key: "riskScenarios",
+    key: "feature.risk_stress",
     group: "Risk check",
-    title: "What-if sliders",
-    body: "A rough estimate if oil, inflation, the Fed, the 10-year, geopolitical risk, or the VIX jumps.",
+    title: "Past shocks",
+    body: "How SPY, QQQ, and the themes held up in past bad stretches.",
   },
   {
-    key: "riskVar",
+    key: "feature.risk_whatif",
     group: "Risk check",
-    title: "Loss estimates",
-    body: "A 1-day and 10-day loss that was only broken on the worst days, plus a simple model sketch.",
+    title: "What-if guesses",
+    body: "Sliders that sketch a rough move if oil, rates, or fear jump.",
   },
   {
-    key: "riskCorrelation",
+    key: "feature.risk_var",
     group: "Risk check",
-    title: "Correlation and crowding",
-    body: "Which groups have been moving together, and when today's themes share one force.",
+    title: "Bad-day risk",
+    body: "A plain look at a 1-in-20 bad day, and a worse one.",
   },
   {
-    key: "riskLiquidity",
+    key: "feature.risk_correlation",
     group: "Risk check",
-    title: "Liquidity",
-    body: "How many days a typical position would take to sell in each name from today's themes.",
+    title: "Do they move together",
+    body: "A heatmap of today's themes and SPY, plus a crowding note.",
   },
   {
-    key: "riskMacro",
+    key: "feature.risk_liquidity",
     group: "Risk check",
-    title: "Macro dashboard",
-    body: "Oil, inflation, the Fed, the yield curve, credit, the VIX, the dollar, and geopolitical risk, plus a Calm, Watch, or Stormy reading.",
+    title: "Easy to get in and out",
+    body: "Dollar volume and a simple rating for each theme.",
+  },
+  {
+    key: "feature.risk_main_summary",
+    group: "Risk check",
+    title: "Risk check on the main page",
+    body: "The compact Watch, Calm, or Stormy summary at the top of the main page.",
+  },
+  {
+    key: "feature.risk_news",
+    group: "Risk check",
+    title: "Market news and how it affects",
+    body: "US headlines from the last two days, tagged by cause, with a rough guide from past reactions.",
   },
   {
     key: "historyCoverage",
@@ -213,11 +227,5 @@ export const SWITCHES: { key: keyof Settings; group: string; title: string; body
     group: "Market history",
     title: "Why the market moved",
     body: "Tags the latest session with the events that landed on that day.",
-  },
-  {
-    key: "riskNews",
-    group: "Risk check",
-    title: "Market news and how it affects",
-    body: "US headlines from the last two days, tagged by cause, with a rough guide from past reactions. feature.risk_news",
   },
 ];

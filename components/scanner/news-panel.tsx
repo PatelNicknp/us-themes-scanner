@@ -4,17 +4,17 @@ import type { NewsReport } from "@/lib/news/types";
 import type { Settings } from "@/lib/types";
 
 export function NewsPanel({ report, settings }: { report: NewsReport | null; settings: Settings }) {
-  if (!settings.riskNews) return null;
+  if (!settings["feature.risk_news"]) return null;
   if (!report) {
     return (
-      <section className="block" data-risk-section="news">
+      <section className="rc-card" data-risk-section="news">
         <h2>Market news and how it affects</h2>
         <div className="card empty">News has not been saved yet. It refreshes with the morning scan.</div>
       </section>
     );
   }
   return (
-    <section className="block" data-risk-section="news">
+    <section className="rc-card" data-risk-section="news">
       <h2>Market news and how it affects</h2>
       <p className={`weather ${report.mood.label === "Uneasy" ? "weather-stormy" : report.mood.label === "Supportive" ? "weather-calm" : "weather-watch"}`}>
         {report.mood.label}

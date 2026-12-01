@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { PageNav } from "./chrome";
 import { SWITCHES } from "@/lib/settings";
 import type { Settings } from "@/lib/types";
 import { useSettings } from "./use-settings";
@@ -41,7 +42,7 @@ export function SettingsScreen({ initialSettings }: { initialSettings: Settings 
   let lastGroup = "";
 
   return (
-    <main className="page">
+    <main className="page desk">
       <header className="top">
         <div className="title-block">
           <div className="title-row">
@@ -52,6 +53,7 @@ export function SettingsScreen({ initialSettings }: { initialSettings: Settings 
           <p className="lede">Turn pieces of the scanner on or off.</p>
         </div>
       </header>
+      <PageNav current="themes" />
       <Link href="/" className="back">
         <span aria-hidden="true">‹</span> Today&apos;s themes
       </Link>

@@ -9,7 +9,7 @@ import { percentText } from "@/lib/risk/words";
 export function HistoryPanel({ report, settings }: { report: HistoryReport | null; settings: Settings }) {
   if (!report) {
     return (
-      <section className="block" data-risk-section="history">
+      <section className="rc-card" data-risk-section="history">
         <h2>Market history</h2>
         <div className="card empty">Market history has not been saved yet. It is built with the morning scan.</div>
       </section>
@@ -41,7 +41,7 @@ export function HistoryPanel({ report, settings }: { report: HistoryReport | nul
 
 function TodaySection({ report }: { report: HistoryReport }) {
   return (
-    <section className="block" data-risk-section="history-today">
+    <section className="rc-card" data-risk-section="history-today">
       <h2>Why the market moved</h2>
       <p className="quiet">{report.today?.sentence ?? "No session is saved yet."}</p>
       <details className="words">
@@ -54,7 +54,7 @@ function TodaySection({ report }: { report: HistoryReport }) {
 
 function CoverageSection({ report }: { report: HistoryReport }) {
   return (
-    <section className="block" data-risk-section="history-coverage">
+    <section className="rc-card" data-risk-section="history-coverage">
       <h2>What the history covers</h2>
       <p className="quiet">Free data only. A blank end date means that series did not download.</p>
       <div className="scroll">
@@ -110,7 +110,7 @@ function ChartSection({ report }: { report: HistoryReport }) {
   const yOf = (value: number) => height - 16 - ((value - min) / span) * (height - 32);
   const line = points.map((point) => `${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`).join(" ");
   return (
-    <section className="block" data-risk-section="history-chart">
+    <section className="rc-card" data-risk-section="history-chart">
       <h2>Since 1871</h2>
       <p className="quiet">
         A growth line of monthly US stock prices. Shiller until daily S&P prices begin, then the S&P 500. Dots are named events. This is price, not a forecast.
@@ -135,7 +135,7 @@ function MovesSection({ report }: { report: HistoryReport }) {
     return [...list].sort((a, b) => (sort === "depth" ? a.depth - b.depth : a.start.localeCompare(b.start)));
   }, [report.moves, kind, sort]);
   return (
-    <section className="block" data-risk-section="history-moves">
+    <section className="rc-card" data-risk-section="history-moves">
       <h2>Bears, corrections, bulls, and crash days</h2>
       <p className="quiet">
         A bear is a close 20% or more below a peak. A correction is 10% to just under 20%. A bull is a 20% rise off that low. A crash day is one session down 5% or more. Before December 1927 this uses Shiller monthly prices.
@@ -191,7 +191,7 @@ function EventsSection({ report }: { report: HistoryReport }) {
     .filter((event) => category === "all" || event.category === category)
     .sort((a, b) => (sort === "move" ? (a.spx ?? 0) - (b.spx ?? 0) : a.start.localeCompare(b.start)));
   return (
-    <section className="block" data-risk-section="history-events">
+    <section className="rc-card" data-risk-section="history-events">
       <h2>Named events</h2>
       <p className="quiet">The cause is from the cited source. The percent is calculated from prices. A dash means that market was not in the free data yet.</p>
       <div className="filter-row">
@@ -234,7 +234,7 @@ function EventsSection({ report }: { report: HistoryReport }) {
 
 function PlaybookSection({ report }: { report: HistoryReport }) {
   return (
-    <section className="block" data-risk-section="history-playbook">
+    <section className="rc-card" data-risk-section="history-playbook">
       <h2>How the market usually reacts</h2>
       <p className="quiet">Median and worst US stock move for each kind of cause. Recovery is in sessions, and only when daily prices cover the event.</p>
       <div className="scroll">
@@ -269,7 +269,7 @@ function PlaybookSection({ report }: { report: HistoryReport }) {
 
 function DailySection({ report }: { report: HistoryReport }) {
   return (
-    <section className="block" data-risk-section="history-daily">
+    <section className="rc-card" data-risk-section="history-daily">
       <h2>Day by day</h2>
       <p className="quiet">
         Fed days use the New York Fed effective rate for the hike, cut, or hold, and the 2-year yield that day as the surprise. Oil days are a 5% move. CPI rows are the whole month, because the release calendar was not available. Hit rate is the share of times the S&P was up.
@@ -321,7 +321,7 @@ function OutcomeTable({ outcome }: { outcome: OutcomeStat }) {
 
 function UpcomingSection({ report }: { report: HistoryReport }) {
   return (
-    <section className="block" data-risk-section="history-upcoming">
+    <section className="rc-card" data-risk-section="history-upcoming">
       <h2>Next two weeks</h2>
       {report.upcoming.length ? (
         report.upcoming.map((item) => (
