@@ -95,6 +95,8 @@ The same Risk check page has a market-history section. It uses free data only: S
 
 `npm run history` rebuilds it. The morning scan does too.
 
+Market news is the last block on the same page. It reads free US headlines from the last 48 hours, tags the cause with keywords, and lines each one up with the past-reaction stats. `npm run news` rebuilds it. The switch is Market news (`riskNews`, feature.risk_news).
+
 A pullback badge means the stock peaked 3 to 7 sessions ago and is back near its 9 EMA, its 21 EMA, or the average price since that peak. Extended means it is still at the highs, well above those averages.
 
 ## The weekday clock

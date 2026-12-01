@@ -1,6 +1,7 @@
 import { mkdir, readdir, readFile, rename, unlink, writeFile } from "fs/promises";
 import path from "path";
 import type { HistoryReport } from "./history/types";
+import type { NewsReport } from "./news/types";
 import type { RiskReport } from "./risk/types";
 import type { HistoryFile, Run, StatusFile } from "./types";
 
@@ -9,6 +10,7 @@ export const historyDir = path.join(dataDir, "history");
 export const latestPath = path.join(dataDir, "latest.json");
 export const riskPath = path.join(dataDir, "risk.json");
 export const marketHistoryPath = path.join(dataDir, "market-history.json");
+export const newsPath = path.join(dataDir, "news.json");
 export const statusPath = path.join(dataDir, "status.json");
 
 async function writeJson(file: string, data: unknown) {
@@ -71,6 +73,20 @@ export async function readMarketHistory(): Promise<HistoryReport | null> {
 
 export async function writeMarketHistory(report: HistoryReport) {
   await writeJson(marketHistoryPath, report);
+}
+
+export async function readNews(): Promise<NewsReport | null> {
+  try {
+    const report = JSON.parse(await readFile(newsPath, "utf8")) as NewsReport;
+    if (!report || !Array.isArray(report.headlines) || !report.mood) return null;
+    return report;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeNews(report: NewsReport) {
+  await writeJson(newsPath, report);
 }
 
 export async function writeHistory(file: HistoryFile) {

@@ -144,6 +144,8 @@ export interface Settings {
   historyDaily: boolean;
   historyUpcoming: boolean;
   historyToday: boolean;
+  /** feature.risk_news */
+  riskNews: boolean;
 }
 
 export interface StatusFile {

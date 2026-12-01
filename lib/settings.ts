@@ -24,6 +24,7 @@ export const defaultSettings: Settings = {
   historyDaily: true,
   historyUpcoming: true,
   historyToday: true,
+  riskNews: true,
 };
 
 export function anyRiskOn(settings: Settings): boolean {
@@ -42,7 +43,8 @@ export function anyRiskOn(settings: Settings): boolean {
     settings.historyChart ||
     settings.historyDaily ||
     settings.historyUpcoming ||
-    settings.historyToday
+    settings.historyToday ||
+    settings.riskNews
   );
 }
 
@@ -211,5 +213,11 @@ export const SWITCHES: { key: keyof Settings; group: string; title: string; body
     group: "Market history",
     title: "Why the market moved",
     body: "Tags the latest session with the events that landed on that day.",
+  },
+  {
+    key: "riskNews",
+    group: "Risk check",
+    title: "Market news and how it affects",
+    body: "US headlines from the last two days, tagged by cause, with a rough guide from past reactions. feature.risk_news",
   },
 ];

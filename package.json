@@ -11,6 +11,7 @@
     "scan": "tsx scripts/scan.ts",
     "risk": "tsx scripts/risk.ts",
     "history": "tsx scripts/history.ts",
+    "news": "tsx scripts/news.ts",
     "open-check": "tsx scripts/open-check.ts"
   },
   "dependencies": {

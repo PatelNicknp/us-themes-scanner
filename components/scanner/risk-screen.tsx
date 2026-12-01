@@ -7,7 +7,9 @@ import { FACTOR_KEYS } from "@/lib/risk/types";
 import { anyRiskOn } from "@/lib/settings";
 import type { Run, Settings } from "@/lib/types";
 import type { HistoryReport } from "@/lib/history/types";
+import type { NewsReport } from "@/lib/news/types";
 import { HistoryPanel } from "./history-panel";
+import { NewsPanel } from "./news-panel";
 import { betaSentence, formatDays, lossText, money, percentText, shockSummary } from "@/lib/risk/words";
 import { Button } from "@/components/ui/button";
 import { Footer, Header } from "./chrome";
@@ -32,11 +34,13 @@ export function RiskScreen({
   initialSettings,
   report,
   history = null,
+  news = null,
 }: {
   run: Run;
   initialSettings: Settings;
   report: RiskReport | null;
   history?: HistoryReport | null;
+  news?: NewsReport | null;
 }) {
   const { settings } = useSettings(initialSettings);
   const on = anyRiskOn(settings);
@@ -54,9 +58,10 @@ export function RiskScreen({
       ) : !on ? (
         <div className="card empty">Every risk check is turned off. Turn one on in Settings.</div>
       ) : (
-        <RiskBody report={report} settings={settings} history={history} />
+        <RiskBody report={report} settings={settings} history={history} news={news} />
       )}
       {report ? null : <HistoryPanel report={history} settings={settings} />}
+      {report ? null : <NewsPanel report={news} settings={settings} />}
       <Footer example={run.example} />
     </main>
   );
@@ -66,10 +71,12 @@ function RiskBody({
   report,
   settings,
   history,
+  news,
 }: {
   report: RiskReport;
   settings: Settings;
   history: HistoryReport | null;
+  news: NewsReport | null;
 }) {
   const factors = FACTOR_KEYS.filter((key) => report.factors.includes(key));
   return (
@@ -77,7 +84,9 @@ function RiskBody({
       {report.warnings.length ? <p className="note">{report.warnings.join(" ")}</p> : null}
       <p className="quiet">Prices through {pretty(report.asOf)}. US stocks only. Research, not a forecast.</p>
 
-      {settings.riskMacro ? <MacroSection report={report} historyNote={history?.links.weather ?? null} /> : null}
+      {settings.riskMacro ? (
+        <MacroSection report={report} historyNote={history?.links.weather ?? null} newsNote={news?.mood.sentence ?? null} />
+      ) : null}
       {settings.riskFactors ? <FactorSection report={report} factors={factors} /> : null}
       {settings.riskStress ? <StressSection report={report} /> : null}
       {settings.riskScenarios ? <ScenarioSection report={report} history={history} /> : null}
@@ -86,6 +95,7 @@ function RiskBody({
       {settings.riskLiquidity ? <LiquiditySection report={report} /> : null}
 
       <HistoryPanel report={history} settings={settings} />
+      <NewsPanel report={news} settings={settings} />
 
       <details className="words">
         <summary>Where these numbers come from</summary>
@@ -99,7 +109,15 @@ function RiskBody({
   );
 }
 
-function MacroSection({ report, historyNote }: { report: RiskReport; historyNote: string | null }) {
+function MacroSection({
+  report,
+  historyNote,
+  newsNote,
+}: {
+  report: RiskReport;
+  historyNote: string | null;
+  newsNote: string | null;
+}) {
   return (
     <section className="block" data-risk-section="macro">
       <h2>Macro dashboard</h2>
@@ -109,6 +127,7 @@ function MacroSection({ report, historyNote }: { report: RiskReport; historyNote
           <li key={reason}>{reason}</li>
         ))}
         {historyNote ? <li>{historyNote}</li> : null}
+        {newsNote ? <li>{newsNote}</li> : null}
       </ul>
       <div className="macro-grid">
         {report.macro.map((card) => (
