@@ -103,6 +103,19 @@ describe("factor signs", () => {
     expect(weakCreditNote(0.89, 0.22)).toMatch(/This link is weak/);
     expect(weakCreditNote(-0.6, -0.5)).toBeNull();
   });
+
+  it("uses the correlation sign for the credit arrow and the note", () => {
+    const up = factorChip("credit", -0.89, 0.19);
+    expect(up?.word).toBe("Some");
+    expect(up?.arrow).toBe("↑");
+    expect(weakCreditNote(-0.89, 0.19)).toMatch(/tended to rise/);
+    const down = factorChip("credit", 0.89, -0.19);
+    expect(down?.word).toBe("Some");
+    expect(down?.arrow).toBe("↓");
+    expect(weakCreditNote(0.89, -0.19)).toBeNull();
+    expect(Boolean(weakCreditNote(0.89, 0.19))).toBe(up?.arrow === "↑");
+    expect(Boolean(weakCreditNote(0.89, -0.19))).toBe(down?.arrow === "↑");
+  });
 });
 
 describe("clean event names", () => {

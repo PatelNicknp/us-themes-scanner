@@ -96,10 +96,11 @@ function cuts(key: FactorKey): [number, number] {
 export function factorChip(key: FactorKey, beta: number | undefined, link?: number | null): FactorChip | null {
   if (!DISPLAY.includes(key) || beta == null || !Number.isFinite(beta)) return null;
   const linked = link != null && Number.isFinite(link) && (key === "vix" || key === "credit");
+  const signed = linked ? link : beta;
   const mag = linked ? Math.abs(link) : magnitude(key, beta);
   const [low, high] = linked ? [0.08, 0.4] : cuts(key);
   const level = mag < low ? "low" : mag < high ? "some" : "high";
-  const arrow = level === "low" || Math.abs(beta) < 1e-6 ? "" : beta > 0 ? "↑" : "↓";
+  const arrow = level === "low" || Math.abs(signed) < 1e-6 ? "" : signed > 0 ? "↑" : "↓";
   const word = level === "low" ? "Low" : level === "some" ? "Some" : "High";
   return { level, arrow, word };
 }
