@@ -13,7 +13,17 @@ import {
   windowReturn,
 } from "../lib/risk/math";
 import type { Point, RiskInput } from "../lib/risk/types";
-import { factorChip, stressBarWidth } from "../lib/risk/desk";
+import {
+  clampEstimate,
+  factorChip,
+  plainDay,
+  plainSpan,
+  riskMoveTone,
+  scenarioEstimate,
+  stressBarWidth,
+  tenYearPercent,
+  whatIfShock,
+} from "../lib/risk/desk";
 import { parseSettings } from "../lib/settings";
 
 function monthEnd(index: number): string {
@@ -210,6 +220,66 @@ describe("risk desk", () => {
     expect(factorChip("oil", 0.42)?.level).toBe("high");
     expect(factorChip("oil", 0.42)?.arrow).toBe("↑");
     expect(factorChip("credit", undefined)).toBeNull();
+  });
+
+  it("reads the 10-year yield and not the word 10-year", () => {
+    expect(tenYearPercent("10-year 4.93%, 2-year 4.74%")).toBeCloseTo(4.93, 2);
+    expect(tenYearPercent("+0.19 points. 10-year 4.93%, 2-year 4.74%")).toBeCloseTo(4.93, 2);
+    const shock = whatIfShock({
+      oilNow: 83.38,
+      oilLevel: 95,
+      cpiSurprisePp: 0.3,
+      fedBps: 0,
+      y10Now: 4.93,
+      y10Level: 4.4,
+      gprExtraPoints: 30,
+      vixNow: 22,
+      vixLevel: 25,
+    });
+    expect(shock.rates).toBeCloseTo(4.4 - 4.93, 4);
+    expect(shock.rates).toBeGreaterThan(-1);
+    expect(shock.oil).toBeCloseTo(95 / 83.38 - 1, 4);
+    expect(shock.fed).toBe(0);
+    expect(shock.vix).toBeCloseTo(3, 4);
+    expect(shock.inflation).toBeCloseTo(0.3, 4);
+    expect(shock.gpr).toBe(30);
+  });
+
+  it("keeps the example what-if sane and in the same direction for the indexes", () => {
+    const shock = whatIfShock({
+      oilNow: 78.4,
+      oilLevel: 95,
+      cpiSurprisePp: 0.3,
+      fedBps: 0,
+      y10Now: 4.1,
+      y10Level: 4.4,
+      gprExtraPoints: 30,
+      vixNow: 19.8,
+      vixLevel: 25,
+    });
+    const marketBetas = { vix: -0.008, oil: -0.12, rates: -0.03, gpr: -0.0004, inflation: -0.02 };
+    const marketMove = scenarioImpact(marketBetas, shock).impact;
+    const spy = scenarioEstimate({ market: 1 }, shock, marketMove, "index");
+    const qqq = scenarioEstimate({ market: 1.2, oil: -0.05 }, shock, marketMove, "index");
+    const iwm = scenarioEstimate({ market: 1.1, oil: 2 }, shock, marketMove, "index");
+    expect(spy.impact).toBeLessThan(0);
+    expect(qqq.impact).toBeLessThan(0);
+    expect(iwm.impact).toBeLessThan(0);
+    expect(spy.impact).toBeGreaterThanOrEqual(-0.15);
+    expect(qqq.impact).toBeGreaterThanOrEqual(-0.15);
+    expect(iwm.impact).toBeGreaterThanOrEqual(-0.15);
+    expect(clampEstimate(1.21)).toEqual({ impact: 0.15, capped: true });
+    expect(clampEstimate(-0.4)).toEqual({ impact: -0.15, capped: true });
+  });
+
+  it("colors a change by whether it adds risk", () => {
+    expect(riskMoveTone("vix", 2.5, 1, 4)).toBe("risk");
+    expect(riskMoveTone("gpr", -5.4, 5, 15)).toBe("relief");
+    expect(riskMoveTone("oil", -0.199, 0.05, 0.12)).toBe("relief");
+    expect(riskMoveTone("oil", 0.15, 0.05, 0.12)).toBe("risk-strong");
+    expect(riskMoveTone("rates", 0.02, 0.1, 0.3)).toBe("flat");
+    expect(plainSpan("2024-11-05", "2024-11-06")).toBe("Nov 5 to Nov 6, 2024");
+    expect(plainDay("2026-12-09")).toBe("Wed, Dec 9");
   });
 });
 

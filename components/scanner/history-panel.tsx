@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { HistoryReport, OutcomeStat } from "@/lib/history/types";
 import type { Move } from "@/lib/history/moves";
 import type { Settings } from "@/lib/types";
+import { plainDate, plainDay, plainSpan } from "@/lib/risk/desk";
 import { percentText } from "@/lib/risk/words";
 import { Fold, MoreRows } from "./fold";
 
@@ -57,7 +58,7 @@ function historySummary(report: HistoryReport): string {
 function dailySummary(report: HistoryReport): string {
   const kinds = report.outcomes.filter((outcome) => outcome.n > 0).length;
   const next = report.upcoming[0];
-  if (next) return `${kinds} kinds of past days. Next up: ${next.name} on ${next.date}.`;
+  if (next) return `${kinds} kinds of past days. Next up: ${next.name} on ${plainDay(next.date)}.`;
   return `${kinds} kinds of past days, from Fed decisions to oil jumps.`;
 }
 
@@ -98,8 +99,8 @@ function CoverageSection({ report }: { report: HistoryReport }) {
                       {row.name}
                       <span className="fine"> {row.source}</span>
                     </td>
-                    <td>{row.start ?? "n/a"}</td>
-                    <td>{row.end ?? "n/a"}</td>
+                    <td>{row.start ? plainDate(row.start) : "n/a"}</td>
+                    <td>{row.end ? plainDate(row.end) : "n/a"}</td>
                     <td>{row.frequency}</td>
                   </tr>
                 ))}
@@ -194,8 +195,8 @@ function MovesSection({ report }: { report: HistoryReport }) {
                 {rows.slice(0, shown).map((move) => (
                   <tr key={`${move.kind}-${move.start}-${move.end}`}>
                     <td>{move.kind}</td>
-                    <td>{move.start}</td>
-                    <td>{move.end}</td>
+                    <td>{plainDate(move.start)}</td>
+                    <td>{plainDate(move.end)}</td>
                     <td className={move.depth >= 0 ? "up" : "down"}>{percentText(move.depth, 1)}</td>
                     <td>
                       {move.sessions} {move.unit === "month" ? "months" : "sessions"}
@@ -246,7 +247,7 @@ function EventsSection({ report }: { report: HistoryReport }) {
                   {event.recoverySessions != null ? `, back in ${event.recoverySessions} sessions` : ""}
                 </p>
                 <p className="fine">
-                  {event.start} to {event.end}. {event.source}. <a href={event.url}>Source</a>
+                  {plainSpan(event.start, event.end)}. {event.source}. <a href={event.url}>Source</a>
                 </p>
                 {event.assets.length ? (
                   <p className="quiet">
@@ -376,7 +377,7 @@ function UpcomingSection({ report }: { report: HistoryReport }) {
             <>
               {report.upcoming.slice(0, shown).map((item) => (
                 <article key={item.date + item.name} className="card">
-                  <p className="kicker">{item.date}</p>
+                  <p className="kicker">{plainDay(item.date)}</p>
                   <h3>{item.name}</h3>
                   <p className="fine">{item.source}</p>
                   {item.lines.map((line) => (

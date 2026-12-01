@@ -127,7 +127,7 @@ export interface MacroCard {
   name: string;
   level: string;
   trend: string;
-  tone: "up" | "down" | "flat" | "none";
+  tone: "relief" | "flat" | "risk" | "risk-strong" | "none";
 }
 
 export interface Weather {
@@ -153,6 +153,8 @@ export interface RiskReport {
   liquidity: LiquidityRow[];
   macro: MacroCard[];
   weather: Weather;
+  /** How the US market itself moves with oil, rates, VIX, and the other macro factors. */
+  marketFactors: Partial<Record<FactorKey, number>>;
   positionDollars: number;
   participation: number;
 }

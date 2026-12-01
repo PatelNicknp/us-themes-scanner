@@ -1,3 +1,4 @@
+import { riskMoveTone } from "./desk";
 import { EPISODES } from "./episodes";
 import {
   TYPICAL_POSITION,
@@ -285,11 +286,8 @@ function monthName(month: string): string {
   );
 }
 
-function toneOf(value: number | null, flat = 0.005): MacroCard["tone"] {
-  if (value == null) return "none";
-  if (value > flat) return "up";
-  if (value < -flat) return "down";
-  return "flat";
+function toneOf(series: string, value: number | null, flat: number, strong: number): MacroCard["tone"] {
+  return riskMoveTone(series, value, flat, strong);
 }
 
 function trendPhrase(value: number | null, kind: "percent" | "points" | "pp"): string {
@@ -322,22 +320,18 @@ function macroCards(input: RiskInput, surprises: { month: string; surprise: numb
     name: "Oil",
     level: oil.length ? `$${oil[oil.length - 1].value.toFixed(2)}` : "Not available",
     trend: oil.length ? trendPhrase(oilMonth, "percent") : "This series did not download.",
-    tone: toneOf(oilMonth, 0.01),
+    tone: toneOf("oil", oilMonth, 0.05, 0.12),
   });
   if (cpi.length >= 13) {
     const last = cpi[cpi.length - 1];
     const target = addMonths(monthKey(last.date), -12);
     const yearAgo = closestPoint(cpi, target);
-    const exact = yearAgo != null && monthKey(yearAgo.date) === target;
     const yoy = yearAgo && yearAgo.value > 0 ? last.value / yearAgo.value - 1 : null;
     const latestSurprise = surprises[surprises.length - 1];
-    const since = yearAgo ? monthName(monthKey(yearAgo.date)) : "a year ago";
     const level =
       yoy == null
         ? `Index ${last.value.toFixed(1)}`
-        : exact
-          ? `${(yoy * 100).toFixed(1)}% from a year ago`
-          : `${(yoy * 100).toFixed(1)}% since ${since}`;
+        : `${(yoy * 100).toFixed(1)}% over the past year`;
     cards.push({
       id: "cpi",
       name: "Inflation",
@@ -345,7 +339,7 @@ function macroCards(input: RiskInput, surprises: { month: string; surprise: numb
       trend: latestSurprise
         ? `Last surprise was ${latestSurprise.surprise > 0 ? "+" : ""}${latestSurprise.surprise.toFixed(2)} percentage points.`
         : "Not enough history for a surprise.",
-      tone: toneOf(latestSurprise?.surprise ?? null, 0.05),
+      tone: toneOf("cpi", latestSurprise?.surprise ?? null, 0.05, 0.2),
     });
   } else {
     cards.push({
@@ -362,23 +356,20 @@ function macroCards(input: RiskInput, surprises: { month: string; surprise: numb
     name: "Fed funds",
     level: fed.length ? `${fed[fed.length - 1].value.toFixed(2)}%` : "Not available",
     trend: fed.length ? trendPhrase(fedChange, "pp") : "This series did not download.",
-    tone: toneOf(fedChange, 0.05),
+    tone: toneOf("fed", fedChange, 0.05, 0.25),
   });
   if (y10.length && y2.length) {
     const spread = y10[y10.length - 1].value - y2[y2.length - 1].value;
-    const spreadMonth = changeOver(
-      alignSpread(y10, y2),
-      31,
-    );
+    const y10Month = changeOver(y10, 31);
+    const yieldLine = `10-year ${y10[y10.length - 1].value.toFixed(2)}%, 2-year ${y2[y2.length - 1].value.toFixed(2)}%`;
+    const yieldMove =
+      y10Month == null ? "" : ` 10-year yield is ${y10Month >= 0 ? "up" : "down"} ${Math.abs(y10Month).toFixed(2)} points over the past month.`;
     cards.push({
       id: "curve",
       name: "Yield curve",
-      level: `10-year ${y10[y10.length - 1].value.toFixed(2)}%, 2-year ${y2[y2.length - 1].value.toFixed(2)}%`,
-      trend:
-        spreadMonth == null
-          ? `Spread is ${spread >= 0 ? "+" : ""}${spread.toFixed(2)} percentage points.`
-          : `Spread is ${spread >= 0 ? "+" : ""}${spread.toFixed(2)}. ${trendPhrase(spreadMonth, "pp")}`,
-      tone: toneOf(spread, 0),
+      level: `${spread >= 0 ? "+" : ""}${spread.toFixed(2)} points`,
+      trend: `${yieldLine}.${yieldMove}`,
+      tone: toneOf("rates", y10Month, 0.1, 0.3),
     });
   } else {
     cards.push({
@@ -395,7 +386,7 @@ function macroCards(input: RiskInput, surprises: { month: string; surprise: numb
     name: "Credit spreads",
     level: credit.length ? `${credit[credit.length - 1].value.toFixed(2)} percentage points` : "Not available",
     trend: credit.length ? trendPhrase(creditMonth, "pp") : "This series did not download.",
-    tone: toneOf(creditMonth, 0.05),
+    tone: toneOf("credit", creditMonth, 0.05, 0.3),
   });
   const vixMonth = changeOver(vix, 31);
   cards.push({
@@ -403,7 +394,7 @@ function macroCards(input: RiskInput, surprises: { month: string; surprise: numb
     name: "VIX",
     level: vix.length ? vix[vix.length - 1].value.toFixed(1) : "Not available",
     trend: vix.length ? trendPhrase(vixMonth, "points") : "This series did not download.",
-    tone: toneOf(vixMonth, 0.4),
+    tone: toneOf("vix", vixMonth, 1, 4),
   });
   const dollarMonth = percentChangeOver(dollar, 31);
   cards.push({
@@ -411,7 +402,7 @@ function macroCards(input: RiskInput, surprises: { month: string; surprise: numb
     name: "Dollar",
     level: dollar.length ? dollar[dollar.length - 1].value.toFixed(2) : "Not available",
     trend: dollar.length ? trendPhrase(dollarMonth, "percent") : "This series did not download.",
-    tone: toneOf(dollarMonth, 0.01),
+    tone: toneOf("dollar", dollarMonth, 0.01, 0.03),
   });
   const gprChange = gpr.length >= 2 ? gpr[gpr.length - 1].value - gpr[gpr.length - 2].value : null;
   cards.push({
@@ -419,7 +410,7 @@ function macroCards(input: RiskInput, surprises: { month: string; surprise: numb
     name: "Geopolitical risk",
     level: gpr.length ? gpr[gpr.length - 1].value.toFixed(0) : "Not available",
     trend: gpr.length ? trendPhrase(gprChange, "points") : "This series did not download.",
-    tone: toneOf(gprChange, 5),
+    tone: toneOf("gpr", gprChange, 5, 15),
   });
   return cards;
 }
@@ -471,6 +462,10 @@ export function buildRiskReport(input: RiskInput): RiskReport {
     surprises.map((row) => ({ month: row.month, value: row.surprise })),
   );
   const factors = FACTOR_KEYS.filter((key) => panel.has(key));
+  const spyMonths = panel.get("market");
+  const marketFactors = spyMonths
+    ? fitBetas(spyMonths, panel, factors.filter((key) => key !== "market"))?.betas ?? {}
+    : {};
 
   const betas: BetaRow[] = [];
   const levels = new Map<string, Point[]>();
@@ -629,6 +624,7 @@ export function buildRiskReport(input: RiskInput): RiskReport {
     liquidity,
     macro: macroCards(input, surprises),
     weather,
+    marketFactors,
     positionDollars: TYPICAL_POSITION,
     participation: PARTICIPATION,
   };

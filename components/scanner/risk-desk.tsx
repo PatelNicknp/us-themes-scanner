@@ -4,16 +4,24 @@ import { useMemo, useState } from "react";
 import type { HistoryReport } from "@/lib/history/types";
 import {
   FACTOR_COLUMNS,
+  PAST_SHOCKS,
   WHATIF_EXAMPLE,
   crowdingPairs,
   factorChip,
   heatStyle,
   liquidityRating,
+  plainSpan,
+  riskMoveTone,
+  scenarioEstimate,
+  signedFromPhrase,
   stressBarWidth,
+  tenYearPercent,
   weatherMeans,
+  whatIfShock,
+  type RiskTone,
 } from "@/lib/risk/desk";
 import { scenarioImpact } from "@/lib/risk/math";
-import type { BetaRow, FactorKey, MacroCard, RiskReport, Shock } from "@/lib/risk/types";
+import type { BetaRow, FactorKey, MacroCard, RiskReport, Shock, StressCell } from "@/lib/risk/types";
 import { percentText } from "@/lib/risk/words";
 import type { Settings } from "@/lib/types";
 import { MoreRows } from "./fold";
@@ -36,10 +44,51 @@ function firstNumber(text: string): number | null {
   return match ? Number(match[0]) : null;
 }
 
-function toneClass(tone: MacroCard["tone"]): string {
-  if (tone === "up") return "up";
-  if (tone === "down") return "dn";
+function toneClass(tone: string): string {
+  if (tone === "relief") return "relief";
+  if (tone === "risk-strong") return "risk-strong";
+  if (tone === "risk") return "risk";
   return "flat";
+}
+
+const TONE_CUTS: Record<string, [number, number]> = {
+  oil: [0.05, 0.12],
+  dollar: [0.01, 0.03],
+  vix: [1, 4],
+  gpr: [5, 15],
+  fed: [0.05, 0.25],
+  credit: [0.05, 0.3],
+  cpi: [0.05, 0.2],
+  rates: [0.1, 0.3],
+};
+
+function tileTone(id: string, card: MacroCard): RiskTone {
+  if (id === "curve") {
+    const move = card.trend.match(/10-year yield is (up|down)\s+(\d+(?:\.\d+)?)/i);
+    if (!move) return "flat";
+    const change = (move[1].toLowerCase() === "down" ? -1 : 1) * Number(move[2]);
+    return riskMoveTone("rates", change, 0.1, 0.3);
+  }
+  const change = signedFromPhrase(card.trend);
+  const [flat, strong] = TONE_CUTS[id] ?? [0.05, 0.2];
+  return riskMoveTone(id, change, flat, strong);
+}
+
+function tileValue(id: string, card: MacroCard): { value: string; detail: string } {
+  if (id === "cpi") {
+    const match = card.level.match(/(\d+(?:\.\d+)?)%/);
+    return { value: match ? `${match[1]}% over the past year` : card.level, detail: card.trend };
+  }
+  if (id === "curve") {
+    const text = `${card.level} ${card.trend}`;
+    const y10 = tenYearPercent(text);
+    const y2 = text.match(/2-year\s+(\d+(?:\.\d+)?)%/i);
+    const spread = card.level.match(/^([+-]?\d+(?:\.\d+)?)\s+points/i) ?? text.match(/spread is\s+([+-]?\d+(?:\.\d+)?)/i);
+    const value = spread ? `${Number(spread[1]) >= 0 ? "+" : ""}${Number(spread[1]).toFixed(2)} points` : card.level;
+    const detail = y10 != null && y2 ? `10-year ${y10.toFixed(2)}%, 2-year ${Number(y2[1]).toFixed(2)}%` : card.trend;
+    return { value, detail };
+  }
+  return { value: card.level, detail: card.trend };
 }
 
 function rankKind(kind: string): number {
@@ -48,17 +97,25 @@ function rankKind(kind: string): number {
   return 2;
 }
 
-function shortName(name: string): string {
+function heatShort(name: string): string {
   if (/US market|^SPY$/i.test(name)) return "SPY";
   if (/Nasdaq/i.test(name)) return "QQQ";
   if (/Small/i.test(name)) return "IWM";
-  if (name.length <= 4) return name;
-  return name.slice(0, 3);
+  if (/software/i.test(name)) return "Soft.";
+  if (/biotech/i.test(name)) return "Bio.";
+  if (name.length <= 6) return name;
+  return `${name.slice(0, 5)}.`;
 }
 
-function recoveryText(ret: number, sessions: number | null): string {
+function shockLabel(name: string): string {
+  if (/US market|^SPY$/i.test(name)) return "SPY";
+  if (/Nasdaq/i.test(name)) return "QQQ";
+  return name;
+}
+
+function recoveryText(ret: number, sessions: number | null | undefined): string {
   if (ret > 0) return "Was up in this stretch";
-  if (sessions == null) return "Not back to the old high in this file";
+  if (sessions == null) return sessions === null ? "Not back yet" : "";
   return `${sessions} sessions to get back`;
 }
 
@@ -100,7 +157,7 @@ export function RiskDesk({
       {on ? null : <p className="cards-off">All Risk check cards are turned off in Settings.</p>}
       {settings["feature.risk_weather"] ? <WeatherCard report={report} /> : null}
       {settings["feature.risk_factors"] ? <FactorCard report={report} /> : null}
-      {settings["feature.risk_stress"] ? <StressCard history={history} /> : null}
+      {settings["feature.risk_stress"] ? <StressCard report={report} history={history} /> : null}
       {settings["feature.risk_whatif"] ? <WhatIfCard report={report} /> : null}
       {settings["feature.risk_var"] ? <BadDayCard report={report} /> : null}
       {settings["feature.risk_correlation"] ? <HeatCard report={report} /> : null}
@@ -133,7 +190,7 @@ function WeatherCard({ report }: { report: RiskReport }) {
         <strong>What this means:</strong> {weatherMeans(report.weather.label)}
       </p>
       <ul className="reasons">
-        {report.weather.reasons.slice(1).map((reason) => (
+        {report.weather.reasons.map((reason) => (
           <li key={reason}>{reason}</li>
         ))}
       </ul>
@@ -152,9 +209,9 @@ function WeatherCard({ report }: { report: RiskReport }) {
                 </>
               ) : (
                 <>
-                  <div className="tv">{card.level}</div>
+                  <div className="tv">{tileValue(id, card).value}</div>
                   <div className="tch">
-                    <span className={toneClass(card.tone)}>{card.trend}</span>
+                    <span className={toneClass(tileTone(id, card))}>{tileValue(id, card).detail}</span>
                   </div>
                 </>
               )}
@@ -172,6 +229,8 @@ function WeatherCard({ report }: { report: RiskReport }) {
 
 function FactorCard({ report }: { report: RiskReport }) {
   const [more, setMore] = useState(false);
+  const creditMissing = !cardOf(report, "credit") || cardOf(report, "credit")?.level === "Not available";
+  const columns = creditMissing ? FACTOR_COLUMNS.filter((col) => col.key !== "credit") : FACTOR_COLUMNS;
   const indexes = report.betas.filter((row) => row.kind === "index");
   const sectors = report.betas.filter((row) => row.kind === "sector");
   const themes = report.betas.filter((row) => row.kind === "theme");
@@ -192,7 +251,7 @@ function FactorCard({ report }: { report: RiskReport }) {
         <thead>
           <tr>
             <th className="name" />
-            {FACTOR_COLUMNS.map((col) => (
+            {columns.map((col) => (
               <th key={col.key}>{col.label}</th>
             ))}
           </tr>
@@ -202,12 +261,12 @@ function FactorCard({ report }: { report: RiskReport }) {
             group.rows.length
               ? [
                   <tr className="group" key={group.label}>
-                    <td colSpan={7}>{group.label}</td>
+                    <td colSpan={columns.length + 1}>{group.label}</td>
                   </tr>,
                   ...group.rows.map((row) => (
                     <tr key={row.id}>
                       <td className="name">{row.name}</td>
-                      {FACTOR_COLUMNS.map((col) => (
+                      {columns.map((col) => (
                         <td key={col.key}>
                           <Chip beta={row.betas[col.key]} factor={col.key} />
                         </td>
@@ -228,7 +287,7 @@ function FactorCard({ report }: { report: RiskReport }) {
                 <div className="frow" key={row.id}>
                   <div className="frow-name">{row.name}</div>
                   <div className="frow-chips">
-                    {FACTOR_COLUMNS.map((col) => (
+                    {columns.map((col) => (
                       <Chip key={col.key} beta={row.betas[col.key]} factor={col.key} named />
                     ))}
                   </div>
@@ -246,6 +305,7 @@ function FactorCard({ report }: { report: RiskReport }) {
           {more ? "Show less" : "Show more"}
         </button>
       ) : null}
+      {creditMissing ? <p className="source">Credit spreads did not download this run, so that column is left off.</p> : null}
       <p className="source">Estimated from how these groups moved with free public data over the last 36 months. n/a means that series was missing.</p>
     </section>
   );
@@ -263,11 +323,13 @@ function Chip({ beta, factor, named = false }: { beta: number | undefined; facto
   );
 }
 
-function StressCard({ history }: { history: HistoryReport | null }) {
-  const events = [...(history?.events ?? [])]
-    .filter((event) => event.spx != null)
-    .sort((a, b) => b.end.localeCompare(a.end));
-  if (!history) {
+function StressCard({ report, history }: { report: RiskReport; history: HistoryReport | null }) {
+  const byId = new Map((report.stress ?? []).map((row) => [row.id, row]));
+  const events = PAST_SHOCKS.map((item) => {
+    const row = byId.get(item.id);
+    return row ? { ...item, row } : null;
+  }).filter((item): item is { id: string; name: string; row: RiskReport["stress"][number] } => item != null);
+  if (!events.length) {
     return (
       <section className="rc-card">
         <h2>How they held up in past shocks</h2>
@@ -283,51 +345,61 @@ function StressCard({ history }: { history: HistoryReport | null }) {
         get back. Past results are not a promise of the future.
       </p>
       <p className="scale-note">All bars use the same scale, from 0 to an 80% move, so you can compare one shock to another.</p>
-      <MoreRows count={events.length} limit={3}>
-        {(shown) => (
-          <>
-            {events.slice(0, shown).map((event) => (
-              <ShockEvent key={event.id} event={event} />
-            ))}
-          </>
-        )}
-      </MoreRows>
+      {events.map((event) => (
+        <ShockEvent key={event.id} event={event} history={history} />
+      ))}
       <p className="source">
-        Markets and themes without prices for a stretch are left off. No number is filled in for them. Peak to trough moves come from the free price files. Recovery is how many sessions the US market took to get back to its old high, when that is in the file.
+        Peak to trough moves from the free US price files. Recovery is how many sessions SPY took to get back to its old high, when that is in the file.
       </p>
     </section>
   );
 }
 
-function ShockEvent({ event }: { event: HistoryReport["events"][number] }) {
-  const bars = [
-    { id: "spy", name: "SPY", ret: event.spx, recovery: event.recoverySessions },
-    ...event.assets
-      .filter((asset) => asset.ret != null)
-      .map((asset) => ({ id: asset.id, name: asset.name, ret: asset.ret, recovery: null as number | null })),
-  ];
+function shockRows(cells: StressCell[], spyRecovery: number | null | undefined): { id: string; name: string; ret: number; recovery: number | null | undefined }[] {
+  const wanted = cells.filter((cell) => {
+    if (cell.ret == null) return false;
+    if (cell.kind === "theme") return true;
+    return /US market|^SPY$|Nasdaq/i.test(cell.name);
+  });
+  const rank = (cell: StressCell) => (/US market|^SPY$/i.test(cell.name) ? 0 : /Nasdaq/i.test(cell.name) ? 1 : 2);
+  return [...wanted]
+    .sort((a, b) => rank(a) - rank(b))
+    .map((cell) => ({
+      id: cell.id,
+      name: shockLabel(cell.name),
+      ret: cell.ret as number,
+      recovery: /US market|^SPY$/i.test(cell.name) ? spyRecovery : undefined,
+    }));
+}
+
+function ShockEvent({
+  event,
+  history,
+}: {
+  event: { id: string; name: string; row: RiskReport["stress"][number] };
+  history: HistoryReport | null;
+}) {
+  const saved = history?.events.find((item) => item.id === event.id);
+  const spyRecovery = saved ? saved.recoverySessions : undefined;
+  const bars = shockRows(event.row.cells, spyRecovery);
+  const missing = event.row.cells.filter((cell) => cell.kind === "theme" && cell.ret == null).map((cell) => cell.name);
   return (
     <article className="shock">
       <div className="shock-head">
         <div className="shock-name">{event.name}</div>
-        <div className="shock-dates">
-          {event.start} to {event.end}
-        </div>
+        <div className="shock-dates">{plainSpan(event.row.start, event.row.end)}</div>
       </div>
-      <MoreRows count={bars.length} limit={6}>
-        {(shown) => (
-          <>
-            {bars.slice(0, shown).map((bar) => (
-              <Bar key={bar.id} name={bar.name} ret={bar.ret} recovery={bar.recovery} />
-            ))}
-          </>
-        )}
-      </MoreRows>
+      {bars.map((bar) => (
+        <Bar key={bar.id} name={bar.name} ret={bar.ret} recovery={bar.recovery} />
+      ))}
+      {missing.length ? (
+        <p className="source">{missing.join(" and ")} had no prices for this stretch, so {missing.length === 1 ? "it is" : "they are"} left off.</p>
+      ) : null}
     </article>
   );
 }
 
-function Bar({ name, ret, recovery }: { name: string; ret: number | null; recovery: number | null }) {
+function Bar({ name, ret, recovery }: { name: string; ret: number | null; recovery: number | null | undefined }) {
   if (ret == null) return null;
   return (
     <div className="bar-row">
@@ -342,9 +414,10 @@ function Bar({ name, ret, recovery }: { name: string; ret: number | null; recove
 }
 
 function WhatIfCard({ report }: { report: RiskReport }) {
+  const curveText = `${cardOf(report, "curve")?.level ?? ""} ${cardOf(report, "curve")?.trend ?? ""}`;
   const oilNow = firstNumber(cardOf(report, "oil")?.level ?? "");
   const vixNow = firstNumber(cardOf(report, "vix")?.level ?? "");
-  const y10Now = firstNumber(cardOf(report, "curve")?.level ?? "");
+  const y10Now = tenYearPercent(curveText);
   const today = {
     oil: oilNow ?? WHATIF_EXAMPLE.oilDollars,
     cpi: 0,
@@ -363,19 +436,24 @@ function WhatIfCard({ report }: { report: RiskReport }) {
   };
   const [level, setLevel] = useState(start);
   const shock: Shock = useMemo(
-    () => ({
-      oil: today.oil > 0 ? level.oil / today.oil - 1 : 0,
-      inflation: level.cpi,
-      fed: level.fed / 100,
-      rates: level.y10 - today.y10,
-      gpr: level.gpr,
-      vix: level.vix - today.vix,
-    }),
+    () =>
+      whatIfShock({
+        oilNow: today.oil,
+        oilLevel: level.oil,
+        cpiSurprisePp: level.cpi,
+        fedBps: level.fed,
+        y10Now: today.y10,
+        y10Level: level.y10,
+        gprExtraPoints: level.gpr,
+        vixNow: today.vix,
+        vixLevel: level.vix,
+      }),
     [level, today.oil, today.y10, today.vix],
   );
+  const marketMove = scenarioImpact(report.marketFactors ?? {}, shock).impact;
   const rows = [...report.betas]
     .sort((a, b) => rankKind(a.kind) - rankKind(b.kind))
-    .map((row) => ({ ...row, impact: scenarioImpact(row.betas, shock).impact }));
+    .map((row) => ({ ...row, ...scenarioEstimate(row.betas, shock, marketMove, row.kind === "index" ? "index" : "other") }));
   const world =
     level.gpr >= 20 ? "Spike" : level.gpr >= 8 ? "Elevated" : "Steady";
   return (
@@ -413,8 +491,8 @@ function WhatIfCard({ report }: { report: RiskReport }) {
               <div className="bar-track">
                 <div className={`bar-fill ${row.impact >= 0 ? "up" : "dn"}`} style={{ width: `${stressBarWidth(row.impact)}%` }} />
               </div>
-              <div className={`bar-pct ${row.impact >= 0 ? "up" : "dn"}`}>{percentText(row.impact, 1)}</div>
-              <div className="bar-rec" />
+          <div className={`bar-pct ${row.impact >= 0 ? "up" : "dn"}`}>{percentText(row.impact, 1)}</div>
+          <div className="bar-rec">{row.capped ? "capped" : ""}</div>
             </div>
           ))
         }
@@ -518,7 +596,7 @@ function HeatCard({ report }: { report: RiskReport }) {
               {labels.map((label) => (
                 <th key={label.id}>
                   <span className="heat-full">{label.name}</span>
-                  <span className="heat-short">{shortName(label.name)}</span>
+                  <span className="heat-short">{heatShort(label.name)}</span>
                 </th>
               ))}
             </tr>
@@ -528,7 +606,7 @@ function HeatCard({ report }: { report: RiskReport }) {
               <tr key={label.id}>
                 <td className="lab">
                   <span className="heat-full">{label.name}</span>
-                  <span className="heat-short">{shortName(label.name)}</span>
+                  <span className="heat-short">{heatShort(label.name)}</span>
                 </td>
                 {values[row].map((value, col) => {
                   const style = value == null ? undefined : heatStyle(value);
@@ -583,7 +661,6 @@ function LiquidityCard({ report }: { report: RiskReport }) {
           <div className="liq-head">
             <div>Theme</div>
             <div>Dollar volume</div>
-            <div>Typical spread</div>
             <div>Getting in and out</div>
           </div>
           {rows.map(([name, row]) => {
@@ -593,8 +670,7 @@ function LiquidityCard({ report }: { report: RiskReport }) {
               <div className="liq-row" key={name}>
                 <div className="liq-name">{name}</div>
                 <div className="liq-vol">{vol}</div>
-                <div className="liq-spd">No spread figure</div>
-                <div className="liq-meta">{vol} · no spread figure</div>
+                <div className="liq-meta">{vol}</div>
                 <div>
                   <span className={`rate ${rating.toLowerCase()}`}>{rating}</span>
                 </div>
