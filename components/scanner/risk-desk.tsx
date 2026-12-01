@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import type { HistoryReport } from "@/lib/history/types";
 import {
   FACTOR_COLUMNS,
@@ -143,7 +144,7 @@ export function RiskSummaryCard({ report }: { report: RiskReport }) {
   const word = report.weather.label.toLowerCase();
   const reason = report.weather.reasons[0] ?? "A few stress measures are worth a look.";
   return (
-    <a href="/risk" className={`risk-summary ${word}`}>
+    <Link href="/risk" className={`risk-summary ${word}`}>
       <span className={`rs-word ${word}`}>{report.weather.label}</span>
       <div className="rs-body">
         <div className="rs-k">Risk check</div>
@@ -151,7 +152,7 @@ export function RiskSummaryCard({ report }: { report: RiskReport }) {
         <div className="rs-means">What this means: {weatherMeans(report.weather.label)}</div>
       </div>
       <span className="chev" aria-hidden="true">›</span>
-    </a>
+    </Link>
   );
 }
 

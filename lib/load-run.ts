@@ -1,6 +1,5 @@
-import { cookies } from "next/headers";
 import { exampleRun } from "./example";
-import { parseSettings, SETTINGS_COOKIE } from "./settings";
+import { defaultSettings } from "./settings";
 import type { HistoryReport } from "./history/types";
 import type { NewsReport } from "./news/types";
 import type { RiskReport } from "./risk/types";
@@ -11,9 +10,9 @@ export async function loadRun(): Promise<Run> {
   return (await readLatest()) ?? exampleRun();
 }
 
+/** Switches are read in the browser. The static pages start from the defaults. */
 export async function loadSettings(): Promise<Settings> {
-  const jar = await cookies();
-  return parseSettings(jar.get(SETTINGS_COOKIE)?.value);
+  return { ...defaultSettings };
 }
 
 export async function loadStatus(): Promise<StatusFile | null> {

@@ -1,0 +1,36 @@
+name: Deploy site
+
+# Rebuild the static page and publish it. This does not run a scan.
+# A push to main starts it. The morning job publishes on its own, and a
+# manual run does the same build.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: themes-scanner
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the static page
+        run: npm run build
+      - name: Publish the site
+        env:
+          SITE_DEPLOY_TOKEN: ${{ secrets.SITE_DEPLOY_TOKEN }}
+        run: bash scripts/publish-site.sh

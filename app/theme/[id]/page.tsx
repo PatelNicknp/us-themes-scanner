@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import { ThemeScreen } from "@/components/scanner/theme-screen";
 import { loadRun, loadSettings, loadStatus } from "@/lib/load-run";
 import { present } from "@/lib/present";
+import { themePageParams } from "@/lib/static-site";
 
-export const dynamic = "force-dynamic";
+export function generateStaticParams() {
+  return themePageParams();
+}
 
 export async function generateMetadata({
   params,

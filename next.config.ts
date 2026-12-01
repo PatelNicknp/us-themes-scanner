@@ -1,15 +1,17 @@
 import type { NextConfig } from "next";
 
+/** Project site on GitHub Pages: https://patelnicknp.github.io/us-themes-scanner-site/ */
+export const siteBasePath = "/us-themes-scanner-site";
+
 const nextConfig: NextConfig = {
+  output: "export",
+  basePath: siteBasePath,
+  assetPrefix: siteBasePath,
+  // GitHub Pages serves a folder's index.html. Trailing slashes make /risk/ and
+  // /theme/<id>/ real files instead of extension-less routes.
+  trailingSlash: true,
   devIndicators: false,
-  // The morning job commits data/*.json. Keep those files in the server bundle
-  // so a host such as Vercel can read the latest scan.
-  outputFileTracingIncludes: {
-    "/*": ["./data/**/*"],
-    "/theme/*": ["./data/**/*"],
-    "/settings": ["./data/**/*"],
-    "/risk": ["./data/**/*"],
-  },
+  images: { unoptimized: true },
 };
 
 export default nextConfig;

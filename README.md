@@ -4,9 +4,24 @@ A morning page for US stocks. It groups the names that show up in three scans, s
 
 This is research only. It is not advice, and it is not a signal to buy or sell.
 
-Nothing here is published. The site runs on your computer until you say it is ready.
+The page is public at https://patelnicknp.github.io/us-themes-scanner-site/
 
-## Open it
+It uses free public prices only. There is no API key, no TradingView, and no alerts.
+
+## The weekday clock
+
+GitHub Actions runs the scan on weekdays:
+
+- Morning scan: 5:30 AM Pacific
+- After-the-open check: 6:45 AM Pacific
+
+Pacific time shifts by an hour in daylight saving, and the clock in GitHub is UTC, so each run is listed twice in `.github/workflows/morning-scan.yml`. The scripts check the real Pacific time and skip the extra slot.
+
+That job saves the new numbers in this private repo, builds the page, and publishes it. A second job, `.github/workflows/deploy-site.yml`, publishes the page again whenever the code on `main` changes. It does not run a scan.
+
+The published files live in the public repo [PatelNicknp/us-themes-scanner-site](https://github.com/PatelNicknp/us-themes-scanner-site). That repo is only the built page. The code stays here. GitHub Pages serves that repo from `main`, at the root of the site.
+
+## Open it on this computer
 
 In this folder:
 
@@ -15,9 +30,18 @@ npm install
 npm run dev
 ```
 
-Then open http://127.0.0.1:3847
+Then open http://127.0.0.1:3847/us-themes-scanner-site
 
 The first time, if you have not run a scan yet, the page shows example numbers so you can see the layout. They are labeled Example data.
+
+To open the same static page GitHub hosts:
+
+```bash
+npm run build
+npm start
+```
+
+Then open http://127.0.0.1:3847/us-themes-scanner-site
 
 ## Run a real scan
 
@@ -35,7 +59,7 @@ npm run open-check
 
 Run that on a weekday after 6:30 AM Pacific, once the morning scan has real premarket prices. It says which of the morning gappers are holding and which are fading. If the market is closed, it tells you that and leaves the morning list alone.
 
-You can also use the two buttons on the Settings page.
+On this computer, those commands are how you refresh the numbers. The public page updates from the weekday job.
 
 ## What the morning scan keeps
 
@@ -98,19 +122,6 @@ The same Risk check page has a market-history section. It uses free data only: S
 Market news is the last block on the same page. It reads free US headlines from the last 48 hours, tags the cause with keywords, and lines each one up with the past-reaction stats. `npm run news` rebuilds it. The switch is Market news (`riskNews`, feature.risk_news).
 
 A pullback badge means the stock peaked 3 to 7 sessions ago and is back near its 9 EMA, its 21 EMA, or the average price since that peak. Extended means it is still at the highs, well above those averages.
-
-## The weekday clock
-
-The live schedule is `.depot/workflows/morning-scan.yml`. It runs on weekdays:
-
-- Morning scan: 5:30 AM Pacific
-- After-the-open check: 6:45 AM Pacific
-
-Pacific time shifts by an hour in daylight saving, and the clock in that file is UTC, so each run is listed twice. The scripts check the real Pacific time and skip the extra slot.
-
-The job writes `data/latest.json` and pushes it. A host that rebuilds when the Origin repo changes will show the new scan.
-
-Depot is the runner that can start that file from an Origin repo. Connecting it is a one-time sign-in, described in the project notes if it is not connected yet.
 
 ## If a run fails
 

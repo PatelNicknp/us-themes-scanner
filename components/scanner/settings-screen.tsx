@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { PageNav } from "./chrome";
@@ -12,31 +11,16 @@ import { useSettings } from "./use-settings";
 
 export function SettingsScreen({ initialSettings }: { initialSettings: Settings }) {
   const { settings, toggle } = useSettings(initialSettings);
-  const router = useRouter();
   const [busy, setBusy] = useState<"morning" | "open-check" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
-  async function run(kind: "morning" | "open-check") {
+  // The public page is a static export. The weekday job updates the numbers.
+  function run(kind: "morning" | "open-check") {
     setBusy(kind);
     setFailed(false);
-    setMessage(kind === "morning" ? "Running the morning scan. This usually takes under a minute." : "Checking the open…");
-    try {
-      const response = await fetch("/api/scan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind }),
-      });
-      const body = (await response.json()) as { ok?: boolean; summary?: string };
-      setFailed(!response.ok || body.ok === false);
-      setMessage(body.summary || (response.ok ? "Done." : "That run didn't finish."));
-      if (response.ok && body.ok !== false) router.refresh();
-    } catch {
-      setFailed(true);
-      setMessage("The scan couldn't be reached. Check that this computer is online, then try again.");
-    } finally {
-      setBusy(null);
-    }
+    setMessage("On the public site, that job is what updates the numbers.");
+    setBusy(null);
   }
 
   let lastGroup = "";

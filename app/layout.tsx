@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
-import { Roboto } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const roboto = Roboto({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
+// The same Roboto latin file the page used from Google, kept here so the static
+// build does not depend on fonts.googleapis.com.
+const roboto = localFont({
+  src: "../fonts/roboto-latin.woff2",
+  weight: "100 900",
+  display: "swap",
   variable: "--font-inter",
 });
 

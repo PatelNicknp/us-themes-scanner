@@ -3,7 +3,7 @@ name: Morning scans
 # Weekday clocks for the live scanner. Pacific time moves an hour with daylight
 # saving, and cron is UTC, so each job is listed twice. The scripts check the
 # real Pacific clock and skip the slot that is not 5:30 AM or 6:45 AM.
-# The copy that Origin can run is .depot/workflows/morning-scan.yml.
+# After the scan, the static page is published to the public site repo.
 
 on:
   schedule:
@@ -35,6 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -63,5 +65,12 @@ jobs:
             echo "No new results."
           else
             git commit -m "Update scan results"
-            git push
+            git pull --rebase origin main
+            git push origin HEAD:main
           fi
+      - name: Build the static page
+        run: npm run build
+      - name: Publish the site
+        env:
+          SITE_DEPLOY_TOKEN: ${{ secrets.SITE_DEPLOY_TOKEN }}
+        run: bash scripts/publish-site.sh
