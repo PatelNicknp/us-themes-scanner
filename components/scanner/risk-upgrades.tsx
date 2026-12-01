@@ -2,11 +2,37 @@
 
 import type { HistoryReport } from "@/lib/history/types";
 import { plainDate, plainDay } from "@/lib/risk/desk";
-import { bigNewsDays } from "@/lib/risk/calendar";
+import { bigNewsDays, weekSlot } from "@/lib/risk/calendar";
 import type { RiskReport } from "@/lib/risk/types";
 import { morningLines } from "@/lib/risk/brief";
 import { percentText } from "@/lib/risk/words";
 import type { Settings } from "@/lib/types";
+
+const GROUPED_KINDS = new Set(["claims", "fomc", "cpi", "jobs"]);
+
+function groupedEvents(events: { date: string; name: string; kind: string }[]) {
+  const map = new Map<string, { kind: string; title: string; dates: string[] }>();
+  const singles: { kind: string; title: string; dates: string[] }[] = [];
+  for (const event of events) {
+    if (!GROUPED_KINDS.has(event.kind)) {
+      singles.push({ kind: `${event.kind}-${event.date}-${event.name}`, title: event.name, dates: [event.date] });
+      continue;
+    }
+    const title =
+      event.kind === "claims" ? "Jobless claims" : event.kind === "fomc" ? "Fed decision" : event.kind === "cpi" ? "CPI" : "Jobs report";
+    const row = map.get(event.kind) ?? { kind: event.kind, title, dates: [] as string[] };
+    if (!row.dates.includes(event.date)) row.dates.push(event.date);
+    map.set(event.kind, row);
+  }
+  return [...map.values(), ...singles].sort((a, b) => a.dates[0].localeCompare(b.dates[0]));
+}
+
+function weekWord(date: string, today: string): string {
+  const slot = weekSlot(date, today);
+  if (slot === "next") return "next week";
+  if (slot === "later") return "later";
+  return "this week";
+}
 
 function typicalMove(kind: string, history: HistoryReport | null): string | null {
   if (!history) return null;
@@ -18,7 +44,8 @@ function typicalMove(kind: string, history: HistoryReport | null): string | null
         : null;
   const horizon = row?.horizons.find((item) => item.median != null && item.n > 0);
   if (!row || !horizon || horizon.median == null) return null;
-  return `In ${horizon.n} past cases, the S&P median was ${percentText(horizon.median, 1)} ${horizon.label}.`;
+  if (kind === "fomc") return `In ${horizon.n} past Fed days, the S&P's middle move was about ${percentText(horizon.median, 0).replace("%", "") === "0" || Math.abs(horizon.median) < 0.005 ? "0%" : percentText(horizon.median, 1)}.`;
+  return `In ${horizon.n} past cases, the S&P's middle move was ${percentText(horizon.median, 1)}.`;
 }
 
 export function MorningBrief({
@@ -33,28 +60,43 @@ export function MorningBrief({
   headline: string | null;
 }) {
   if (!settings["feature.risk_brief"]) return null;
-  const today = (report.calendar ?? []).filter((event) => event.date === report.asOf).map((event) => event.name);
-  const week = (report.calendar ?? []).filter((event) => event.date > report.asOf).slice(0, 3).map((event) => event.name);
+  const events = report.calendar ?? [];
+  const failed = (report.calendarGaps ?? []).some((gap) => /did not|didn.t|not answer/i.test(gap));
+  const upcoming = [...events].filter((event) => event.date >= report.asOf).sort((a, b) => a.date.localeCompare(b.date));
+  const next = upcoming.find((event) => /jobs|cpi|fomc/.test(event.kind)) ?? upcoming[0];
   const hot = (report.themeHeat ?? []).filter((row) => row.tooHot).map((row) => row.theme);
+  const cleanHeadline = headline?.replace(/\s+[—–]\s+/g, ": ") ?? null;
   const lines = morningLines([
-    `Weather is ${report.weather.label}.${report.regime && settings["feature.risk_regime"] ? ` Volatility is ${report.regime.label}.` : ""} ${report.weather.reasons[0] ?? ""}`,
-    settings["feature.risk_fed_odds"] ? report.fedOdds?.line : null,
-    settings["feature.risk_calendar"] ? `Today: ${today.join(", ") || "no major release"}. This week: ${week.join(", ") || "quiet so far"}.` : null,
+    `Weather: ${report.weather.label}.${report.regime && settings["feature.risk_regime"] ? ` Volatility is ${report.regime.label}.` : ""} ${report.weather.reasons[0] ?? ""}`,
+    settings["feature.risk_sizing"] && report.sizing ? report.sizing.line : null,
+    settings["feature.risk_calendar"]
+      ? next
+        ? `Next big event: ${next.name} ${plainDay(next.date)} (${weekWord(next.date, report.asOf)}).${failed ? " Some calendars didn't load." : ""}`
+        : failed
+          ? "Next big event: Some calendars didn't load."
+          : "Next big event: nothing scheduled in the next two weeks."
+      : null,
     `Themes: ${themes.slice(0, 3).join(", ") || "none"}.${settings["feature.risk_crowding"] && hot.length ? ` Too hot: ${hot.join(", ")}.` : ""}`,
     settings["feature.risk_breadth"] && report.breadth
       ? report.breadth.warning ??
-        `${report.breadth.advancers} stocks up and ${report.breadth.decliners} down. ${report.breadth.above50 == null ? "50-day figure missing" : `${Math.round(report.breadth.above50 * 100)}% above the 50-day`}.`
+        `Breadth: ${report.breadth.advancers} up, ${report.breadth.decliners} down. ${report.breadth.above50 == null ? "" : `${Math.round(report.breadth.above50 * 100)}% above the 50-day.`}`
       : null,
-    settings["feature.risk_sizing"] ? report.sizing?.line : null,
-    settings["feature.risk_news"] && headline ? headline : null,
+    settings["feature.risk_news"] && cleanHeadline ? cleanHeadline : null,
   ]);
   if (!lines.length) return null;
   return (
     <section className="rc-card">
       <h2>Morning brief</h2>
-      {lines.map((line) => (
-        <p key={line}>{line}</p>
-      ))}
+      {lines.slice(0, 5).map((line) => {
+        const split = line.indexOf(":");
+        if (split < 0 || split > 24) return <p className="plain" key={line}>{line}</p>;
+        return (
+          <p className="plain" key={line}>
+            <strong>{line.slice(0, split)}</strong>
+            {line.slice(split)}
+          </p>
+        );
+      })}
       <p className="source">Research only. This is not advice.</p>
     </section>
   );
@@ -64,15 +106,17 @@ export function UpgradeCards({
   report,
   history,
   settings,
+  group,
 }: {
   report: RiskReport;
   history: HistoryReport | null;
   settings: Settings;
+  group: "open" | "themes" | "mood";
 }) {
   const heavy = bigNewsDays(report.calendar ?? []);
   return (
     <>
-      {settings["feature.risk_leaders"] && report.leaders?.length ? (
+      {group === "themes" && settings["feature.risk_leaders"] && report.leaders?.length ? (
         <section className="rc-card">
           <h2>Who is in each theme</h2>
           <p className="means">
@@ -86,15 +130,19 @@ export function UpgradeCards({
           <p className="source">Past shocks use these groups. A theme is left off a shock when fewer than half, or fewer than 3, were trading then.</p>
         </section>
       ) : null}
-      {settings["feature.risk_fed_odds"] ? (
+      {group === "mood" && settings["feature.risk_fed_odds"] ? (
         <section className="rc-card">
           <h2>Next Fed meeting</h2>
           {report.fedOdds ? (
             <>
-              <p className="weather-lead">{report.fedOdds.line}</p>
+              <p className="plain">
+                Fed meets {report.fedOdds.meeting}.{" "}
+                {report.fedOdds.hike >= 0.6
+                  ? `Markets see about a ${Math.round(report.fedOdds.hike * 4)} in 4 chance of a 0.25 rate rise.`
+                  : report.fedOdds.line}
+              </p>
               <p className="means">
-                <strong>What this means:</strong> The what-if Fed slider is the surprise versus this expected move ({report.fedOdds.expectedBps >= 0 ? "+" : ""}
-                {report.fedOdds.expectedBps} bp). A slider on no change is easier or tighter than the market, not a promise.
+                <strong>What this means:</strong> Setting the slider to no change means the Fed is easier than the market expects.
               </p>
               <p className="source">{report.fedOdds.detail}</p>
             </>
@@ -103,43 +151,38 @@ export function UpgradeCards({
           )}
         </section>
       ) : null}
-      {settings["feature.risk_calendar"] ? (
+      {group === "open" && settings["feature.risk_calendar"] ? (
         <section className="rc-card">
           <h2>Next two weeks</h2>
           <p className="means">
             <strong>What this means:</strong> These are scheduled US releases and earnings for the theme leaders. A heavy day can move the whole market, not just one stock.
           </p>
-          {heavy.length ? <div className="note-bar">Big news this week: {heavy.map((date) => plainDate(date)).join(", ")}.</div> : null}
-          {(report.calendar ?? []).slice(0, 8).map((event) => (
-            <article key={`${event.date}-${event.name}`} className="badday">
-              <div className="badday-name">
-                {plainDay(event.date)} · {event.name}
-              </div>
-              <p className="source">
-                {event.source}
-                {typicalMove(event.kind, history) ? ` ${typicalMove(event.kind, history)}` : " No saved day-by-day sample for this kind of event."}
+          {heavy.some((date) => weekSlot(date, report.asOf) === "this" || weekSlot(date, report.asOf) === "today") ? (
+            <div className="note-bar">Big news this week.</div>
+          ) : null}
+          {groupedEvents(report.calendar ?? []).map((row) => (
+            <article key={row.kind} className="badday">
+              <div className="badday-name">{row.title}</div>
+              <p className="plain">
+                {row.dates.map((date) => `${plainDate(date)} (${weekWord(date, report.asOf)})`).join(", ")}
               </p>
+              {typicalMove(row.kind, history) ? <p className="plain">{typicalMove(row.kind, history)}</p> : null}
             </article>
           ))}
-          {(report.calendar?.length ?? 0) > 8 ? <p className="source">Showing 8 of {report.calendar?.length}.</p> : null}
-          {report.calendarGaps?.map((gap) => (
-            <p className="source" key={gap}>
-              {gap}
-            </p>
-          ))}
+          {(report.calendarGaps ?? []).length ? <p className="plain">Some calendars didn&apos;t load.</p> : null}
         </section>
       ) : null}
-      {settings["feature.risk_sizing"] && report.sizing ? (
+      {group === "open" && settings["feature.risk_sizing"] && report.sizing ? (
         <section className="rc-card">
           <h2>How big a position</h2>
-          <p className="weather-lead">{report.sizing.line}</p>
+          <p className="plain">{report.sizing.line}</p>
           <p className="means">
-            <strong>What this means:</strong> Clear is a normal size, Watch is about half, and Storm is about a quarter or a day to sit out. Tight stops stay tight. This does not look at your holdings.
+            <strong>What this means:</strong> Full, Half, Quarter, or Sit out. Tight stops stay tight. This does not look at your holdings.
           </p>
-          <p className="source">The size steps live in one config. Research only. This is not advice.</p>
+          <p className="source">Research only. This is not advice.</p>
         </section>
       ) : null}
-      {settings["feature.risk_track"] && report.track ? (
+      {group === "mood" && settings["feature.risk_track"] && report.track ? (
         <section className="rc-card">
           <h2>How it did</h2>
           <p className="means">
@@ -148,16 +191,17 @@ export function UpgradeCards({
           {report.track.buckets.map((bucket) => (
             <article key={bucket.label} className="badday">
               <div className="badday-name">{bucket.label}</div>
-              <p>
-                {bucket.n} days. After 1 day {bucket.day1 == null ? "n/a" : percentText(bucket.day1, 1)}, after 5 days{" "}
-                {bucket.day5 == null ? "n/a" : percentText(bucket.day5, 1)}, after 20 days {bucket.day20 == null ? "n/a" : percentText(bucket.day20, 1)}.
+              <p className="plain">
+                {bucket.n < 20 ? "Too few days to trust. " : `${bucket.n} days. `}
+                After 1 day {bucket.day1 == null ? "-" : percentText(bucket.day1, 1)}, after 5 days {bucket.day5 == null ? "-" : percentText(bucket.day5, 1)}, after 20 days{" "}
+                {bucket.day20 == null ? "-" : percentText(bucket.day20, 1)}.
               </p>
             </article>
           ))}
-          <p className="source">{report.track.note}</p>
+          <p className="source">Older rows use the same weather rules on saved market data. The what-if sketch starts with this run.</p>
         </section>
       ) : null}
-      {settings["feature.risk_rotation"] && report.rotation?.length ? (
+      {group === "mood" && settings["feature.risk_rotation"] && report.rotation?.length ? (
         <section className="rc-card">
           <h2>Money moving</h2>
           <p className="means">
@@ -176,31 +220,31 @@ export function UpgradeCards({
           </p>
         </section>
       ) : null}
-      {settings["feature.risk_breadth"] && report.breadth ? (
+      {group === "mood" && settings["feature.risk_breadth"] && report.breadth ? (
         <section className="rc-card">
           <h2>Breadth</h2>
           <p className="means">
-            <strong>What this means:</strong> A rising index with fewer stocks joining in is a warning. The counts use the daily files the scanner already saved.
+            <strong>What this means:</strong> A rising index with fewer stocks joining in is a warning.
           </p>
           {report.breadth.warning ? <div className="note-bar">{report.breadth.warning}</div> : null}
-          <p>
-            {report.breadth.advancers} up, {report.breadth.decliners} down.{" "}
-            {report.breadth.above50 == null ? "50-day figure missing." : `${Math.round(report.breadth.above50 * 100)}% above the 50-day.`}{" "}
-            {report.breadth.above200 == null ? "200-day figure missing." : `${Math.round(report.breadth.above200 * 100)}% above the 200-day.`}{" "}
-            {report.breadth.countedYear} names have a full year: {report.breadth.highs} at a high, {report.breadth.lows} at a low.
+          <p className="plain">
+            {report.breadth.advancers} up, {report.breadth.decliners} down.
+            {report.breadth.above50 == null ? "" : ` ${Math.round(report.breadth.above50 * 100)}% above the 50-day.`}
+            {report.breadth.above200 == null ? "" : ` ${Math.round(report.breadth.above200 * 100)}% above the 200-day.`}
+            {report.breadth.countedYear > 0 ? ` ${report.breadth.highs} at a 52-week high, ${report.breadth.lows} at a low, out of ${report.breadth.countedYear} names with a full year.` : ""}
           </p>
         </section>
       ) : null}
-      {settings["feature.risk_crowding"] && report.themeHeat?.length ? (
+      {group === "themes" && settings["feature.risk_crowding"] && report.themeHeat?.length ? (
         <section className="rc-card">
           <h2>Too hot?</h2>
           <p className="means">
-            <strong>What this means:</strong> Too hot means the theme is stretched. Pullbacks are more likely. The cutoffs live in one config.
+            <strong>What this means:</strong> Too hot means the theme is stretched. Pullbacks are more likely.
           </p>
           {report.themeHeat.map((row) => (
-            <p key={row.theme}>
-              <strong>{row.theme}</strong>
-              {row.tooHot ? " Too hot." : " Not stretched."}
+            <p className="plain" key={row.theme}>
+              <strong>{row.theme}</strong>{" "}
+              {row.tooHot ? <span className="rate tight">Too hot</span> : <span className="rate ok">Not stretched</span>}
               {row.aboveEma == null ? "" : ` ${percentText(row.aboveEma, 1)} vs the 21-day line.`}
               {row.fiveDay == null ? "" : ` ${percentText(row.fiveDay, 1)} in 5 days.`}
               {row.relativeVolume == null ? "" : ` Volume ${row.relativeVolume.toFixed(1)} times normal.`}
@@ -208,7 +252,7 @@ export function UpgradeCards({
           ))}
         </section>
       ) : null}
-      {settings["feature.risk_regime"] && report.regime ? (
+      {group === "mood" && settings["feature.risk_regime"] && report.regime ? (
         <section className="rc-card">
           <h2>Volatility regime</h2>
           <p className="weather-lead">{report.regime.line}</p>
@@ -221,19 +265,19 @@ export function UpgradeCards({
           </p>
         </section>
       ) : null}
-      {settings["feature.risk_season"] && report.season ? (
+      {group === "mood" && settings["feature.risk_season"] && report.season ? (
         <section className="rc-card">
           <h2>This time of year</h2>
           <p className="means">
-            <strong>What this means:</strong> {report.season.line} {report.season.cycle.charAt(0).toUpperCase() + report.season.cycle.slice(1)}.
+            <strong>What this means:</strong> {report.season.line} This is a {report.season.cycle}.
           </p>
-          <p>
-            This week: {report.season.weekMedian == null ? "n/a" : percentText(report.season.weekMedian, 1)} median,{" "}
-            {report.season.weekUp == null ? "n/a" : `${Math.round(report.season.weekUp * 100)}% up`} ({report.season.weekN} weeks). This month:{" "}
-            {report.season.monthMedian == null ? "n/a" : percentText(report.season.monthMedian, 1)} median,{" "}
-            {report.season.monthUp == null ? "n/a" : `${Math.round(report.season.monthUp * 100)}% up`} ({report.season.monthN} months).
+          <p className="plain">
+            This week: {report.season.weekMedian == null ? "-" : percentText(report.season.weekMedian, 1)} median,{" "}
+            {report.season.weekUp == null ? "-" : `${Math.round(report.season.weekUp * 100)}% up`} across {report.season.weekN} years. This month:{" "}
+            {report.season.monthMedian == null ? "-" : percentText(report.season.monthMedian, 1)} median,{" "}
+            {report.season.monthUp == null ? "-" : `${Math.round(report.season.monthUp * 100)}% up`} across {report.season.monthN} years.
           </p>
-          <p className="source">Daily S&P closes since 1927, when that file is present.</p>
+          <p className="source">Daily S&P closes since 1927.</p>
         </section>
       ) : null}
     </>

@@ -25,7 +25,7 @@ import { scenarioImpact } from "@/lib/risk/math";
 import type { BetaRow, FactorKey, MacroCard, RiskReport, Shock, StressCell } from "@/lib/risk/types";
 import { percentText } from "@/lib/risk/words";
 import type { Settings } from "@/lib/types";
-import { MoreRows } from "./fold";
+import { Fold, MoreRows } from "./fold";
 import { UpgradeCards } from "./risk-upgrades";
 
 const FACTOR_LABEL: Record<string, string> = {
@@ -33,7 +33,7 @@ const FACTOR_LABEL: Record<string, string> = {
   oil: "Oil",
   inflation: "Inflation",
   dollar: "Dollar",
-  credit: "Credit",
+  credit: "Credit stress",
   vix: "VIX",
 };
 
@@ -77,6 +77,15 @@ function tileTone(id: string, card: MacroCard): RiskTone {
 }
 
 function tileValue(id: string, card: MacroCard): { value: string; detail: string } {
+  if (id === "credit") {
+    const number = card.level.match(/[\d.]+/)?.[0];
+    const change = signedFromPhrase(card.trend);
+    const word = change != null && change >= 0.05 ? "High stress" : change != null && change >= 0.02 ? "Rising" : "Normal";
+    const detail = /proxy|IEF/i.test(card.level)
+      ? `Treasury to junk bond price ratio, ${number ?? ""}`
+      : card.level;
+    return { value: word, detail };
+  }
   if (id === "cpi") {
     const match = card.level.match(/(\d+(?:\.\d+)?)%/);
     return { value: match ? `${match[1]}% over the past year` : card.level, detail: card.trend };
@@ -117,9 +126,15 @@ function cardName(name: string): string {
 }
 
 function recoveryText(ret: number, sessions: number | null | undefined): string {
+  if (Math.abs(ret) < 0.005) return "About flat";
   if (ret > 0) return "Was up in this stretch";
   if (sessions == null) return sessions === null ? "Not back yet" : "";
   return `${sessions} sessions to get back`;
+}
+
+function moveTone(ret: number): string {
+  if (Math.abs(ret) < 0.005) return "flat";
+  return ret > 0 ? "up" : "dn";
 }
 
 export function RiskSummaryCard({ report }: { report: RiskReport }) {
@@ -159,13 +174,29 @@ export function RiskDesk({
     <>
       {on ? null : <p className="cards-off">All Risk check cards are turned off in Settings.</p>}
       {settings["feature.risk_weather"] ? <WeatherCard report={report} settings={settings} /> : null}
-      {settings["feature.risk_factors"] ? <FactorCard report={report} settings={settings} /> : null}
-      {settings["feature.risk_stress"] ? <StressCard report={report} history={history} /> : null}
-      {settings["feature.risk_whatif"] ? <WhatIfCard report={report} settings={settings} /> : null}
-      {settings["feature.risk_var"] ? <BadDayCard report={report} /> : null}
-      {settings["feature.risk_correlation"] ? <HeatCard report={report} /> : null}
-      {settings["feature.risk_liquidity"] ? <LiquidityCard report={report} settings={settings} /> : null}
-      <UpgradeCards report={report} history={history} settings={settings} />
+      <UpgradeCards report={report} history={history} settings={settings} group="open" />
+      {settings["feature.risk_theme_block"] ? (
+        <div className="pair-cols">
+          <Fold title="Theme risk" summary="How these groups move, past shocks, and a what-if." section="theme-risk">
+            {settings["feature.risk_factors"] ? <FactorCard report={report} settings={settings} /> : null}
+            {settings["feature.risk_stress"] ? <StressCard report={report} history={history} /> : null}
+            {settings["feature.risk_whatif"] ? <WhatIfCard report={report} settings={settings} /> : null}
+            {settings["feature.risk_var"] ? <BadDayCard report={report} /> : null}
+            {settings["feature.risk_correlation"] ? <HeatCard report={report} /> : null}
+            {settings["feature.risk_liquidity"] ? <LiquidityCard report={report} settings={settings} /> : null}
+            <UpgradeCards report={report} history={history} settings={settings} group="themes" />
+          </Fold>
+          {settings["feature.risk_mood_block"] ? (
+            <Fold title="Market mood" summary="Flows, breadth, heat, volatility, and how past weather turned out." section="market-mood">
+              <UpgradeCards report={report} history={history} settings={settings} group="mood" />
+            </Fold>
+          ) : null}
+        </div>
+      ) : settings["feature.risk_mood_block"] ? (
+        <Fold title="Market mood" summary="Flows, breadth, heat, volatility, and how past weather turned out." section="market-mood">
+          <UpgradeCards report={report} history={history} settings={settings} group="mood" />
+        </Fold>
+      ) : null}
     </>
   );
 }
@@ -178,7 +209,7 @@ function WeatherCard({ report, settings }: { report: RiskReport; settings: Setti
     ["cpi", "CPI", "Inflation"],
     ["fed", "Fed funds", "Policy rate"],
     ["curve", "Yield curve", "10-year minus 2-year"],
-    ["credit", "Credit spreads", "Extra yield on company bonds"],
+    ["credit", "Credit", ""],
     ["vix", "VIX", "Stock market fear gauge"],
     ["dollar", "US dollar", "Dollar index"],
     ["gpr", "World news risk", "Geopolitical risk index"],
@@ -205,7 +236,7 @@ function WeatherCard({ report, settings }: { report: RiskReport; settings: Setti
           return (
             <div className="tile" key={id}>
               <div className="tk">{name}</div>
-              <div className="thint">{hint}</div>
+              {hint ? <div className="thint">{hint}</div> : null}
               {missing ? (
                 <>
                   <div className="missing">No figure yet</div>
@@ -251,6 +282,7 @@ function FactorCard({ report, settings }: { report: RiskReport; settings: Settin
         <strong>What this means:</strong> High means this group usually moves a lot when that thing jumps. An up arrow
         means they often move the same way. A down arrow means they often move the opposite way.
       </p>
+      <div className="factor-scroll">
       <table className="factor-table">
         <thead>
           <tr>
@@ -282,6 +314,7 @@ function FactorCard({ report, settings }: { report: RiskReport; settings: Settin
           )}
         </tbody>
       </table>
+      </div>
       <div className="factor-stack">
         {groups.map((group) =>
           group.rows.length ? (
@@ -317,7 +350,7 @@ function FactorCard({ report, settings }: { report: RiskReport; settings: Settin
 
 function Chip({ beta, factor, named = false }: { beta: number | undefined; factor: FactorKey; named?: boolean }) {
   const chip = factorChip(factor, beta);
-  if (!chip) return <span className="fchip low">{named ? `${FACTOR_LABEL[factor]} ` : ""}n/a</span>;
+  if (!chip) return <span className="fchip low">{named ? `${FACTOR_LABEL[factor]} ` : ""}-</span>;
   return (
     <span className={`fchip ${chip.level}`}>
       {named ? <span className="fname">{FACTOR_LABEL[factor]}</span> : null}
@@ -425,9 +458,9 @@ function Bar({ name, ret, recovery }: { name: string; ret: number | null; recove
     <div className="bar-row">
       <div className="bar-name">{name}</div>
       <div className="bar-track">
-        <div className={`bar-fill ${ret >= 0 ? "up" : "dn"}`} style={{ width: `${stressBarWidth(ret)}%` }} />
+        <div className={`bar-fill ${moveTone(ret)}`} style={{ width: `${stressBarWidth(ret)}%` }} />
       </div>
-      <div className={`bar-pct ${ret >= 0 ? "up" : "dn"}`}>{percentText(ret, 1)}</div>
+      <div className={`bar-pct ${moveTone(ret)}`}>{Math.abs(ret) < 0.005 ? "About flat" : percentText(ret, 1)}</div>
       <div className="bar-rec">{recoveryText(ret, recovery)}</div>
     </div>
   );
@@ -450,7 +483,7 @@ function WhatIfCard({ report, settings }: { report: RiskReport; settings: Settin
     oil: WHATIF_EXAMPLE.oilDollars,
     cpi: WHATIF_EXAMPLE.cpiSurprisePp,
     fed: WHATIF_EXAMPLE.fedBps,
-    y10: WHATIF_EXAMPLE.tenYearPercent,
+    y10: Math.max(y10Now ?? WHATIF_EXAMPLE.tenYearPercent, WHATIF_EXAMPLE.tenYearPercent),
     gpr: WHATIF_EXAMPLE.gprExtraPoints,
     vix: WHATIF_EXAMPLE.vixLevel,
   };
@@ -486,13 +519,13 @@ function WhatIfCard({ report, settings }: { report: RiskReport; settings: Settin
       </p>
       <div className="note-bar">
         Example what-if, not a forecast. Oil at ${level.oil.toFixed(0)}, CPI {level.cpi >= 0 ? "+" : ""}
-        {level.cpi.toFixed(1)} points, Fed {level.fed === 0 ? "no change" : `${level.fed} bp`}, the 10-year at{" "}
+        {level.cpi.toFixed(1)} points, Fed {level.fed === 0 ? "no change" : `${(level.fed / 100).toFixed(2)} points`}, the 10-year at{" "}
         {level.y10.toFixed(2)}%, world news {world}, VIX {level.vix.toFixed(0)}.
       </div>
       <div className="slider-grid">
         <Slider name="Oil" min={50} max={120} step={1} value={level.oil} shown={`$${level.oil.toFixed(0)}`} now={`Now $${today.oil.toFixed(2)}`} onChange={(value) => setLevel({ ...level, oil: value })} />
         <Slider name="CPI surprise" min={-0.6} max={0.6} step={0.1} value={level.cpi} shown={`${level.cpi >= 0 ? "+" : ""}${level.cpi.toFixed(1)} pts`} now="Now: as expected is 0" onChange={(value) => setLevel({ ...level, cpi: value })} />
-        <Slider name="Fed move" min={-50} max={50} step={5} value={level.fed} shown={level.fed === 0 ? "no change" : `${level.fed} bp`} now={settings["feature.risk_fed_odds"] && report.fedOdds ? `Market expects ${report.fedOdds.expectedBps >= 0 ? "+" : ""}${report.fedOdds.expectedBps} bp` : "Now: no change"} onChange={(value) => setLevel({ ...level, fed: value })} />
+        <Slider name="Fed move" min={-50} max={50} step={5} value={level.fed} shown={level.fed === 0 ? "no change" : `${(level.fed / 100).toFixed(2)} points`} now={settings["feature.risk_fed_odds"] && report.fedOdds ? `Market expects ${report.fedOdds.expectedBps >= 0 ? "+" : ""}${(report.fedOdds.expectedBps / 100).toFixed(2)} points` : "Now: no change"} onChange={(value) => setLevel({ ...level, fed: value })} />
         <Slider name="10-year yield" min={3} max={5.5} step={0.05} value={level.y10} shown={`${level.y10.toFixed(2)}%`} now={`Now ${today.y10.toFixed(2)}%`} onChange={(value) => setLevel({ ...level, y10: value })} />
         <Slider name="World news risk" min={0} max={40} step={5} value={level.gpr} shown={world} now="Now: no extra spike" onChange={(value) => setLevel({ ...level, gpr: value })} />
         <Slider name="VIX" min={12} max={40} step={1} value={level.vix} shown={level.vix.toFixed(0)} now={`Now ${today.vix.toFixed(1)}`} onChange={(value) => setLevel({ ...level, vix: value })} />
@@ -573,20 +606,16 @@ function BadDayCard({ report }: { report: RiskReport }) {
             return (
               <article className="badday" key={row.id}>
                 <div className="badday-name">{cardName(row.name)}</div>
-                <p>
-                  On a bad day (1 in 20), {cardName(row.name)} could drop about {bad == null ? "an unknown amount" : `${(bad * 100).toFixed(1)}%`}. On
+                <p className="plain">
+                  On a bad day (1 in 20), it could drop about {bad == null ? "an unknown amount" : `${(bad * 100).toFixed(1)}%`}. On
                   the worst of those days, about {worse == null ? "an unknown amount" : `${(worse * 100).toFixed(1)}%`}.
                 </p>
-                <div className="terms">
-                  1-day 95% VaR {bad == null ? "n/a" : `${(bad * 100).toFixed(1)}%`} · Expected shortfall{" "}
-                  {worse == null ? "n/a" : `${(worse * 100).toFixed(1)}%`}
-                </div>
               </article>
             );
           })
         }
       </MoreRows>
-      <p className="source">From recent daily moves in delayed prices, about the last three years. The small print is 1-day 95% VaR and expected shortfall.</p>
+      <p className="source">From recent daily moves in delayed prices, about the last three years.</p>
     </section>
   );
 }
@@ -631,7 +660,7 @@ function HeatCard({ report }: { report: RiskReport }) {
                   const style = value == null ? undefined : heatStyle(value);
                   return (
                     <td key={labels[col].id} className="heat-cell" style={style}>
-                      {value == null ? "n/a" : value.toFixed(2)}
+                      {value == null ? "-" : value.toFixed(2)}
                     </td>
                   );
                 })}
@@ -701,9 +730,6 @@ function LiquidityCard({ report, settings }: { report: RiskReport; settings: Set
       ) : (
         <p className="source">No themes passed the filters this morning, so there is no theme risk to show.</p>
       )}
-      {settings["feature.risk_credit"] && cardOf(report, "credit") && cardOf(report, "credit")?.level !== "Not available" ? (
-        <p className="source">Credit: {cardOf(report, "credit")?.level}. Wider bond spreads mean lenders are more nervous. This is not a stock's buy-sell gap.</p>
-      ) : null}
       <p className="source">Dollar volume from the morning scan. A typical buy-sell spread is not in the free data, so that column is left blank.</p>
     </section>
   );

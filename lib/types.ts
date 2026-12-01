@@ -150,6 +150,8 @@ export interface Settings {
   "feature.risk_brief": boolean;
   "feature.risk_regime": boolean;
   "feature.risk_season": boolean;
+  "feature.risk_theme_block": boolean;
+  "feature.risk_mood_block": boolean;
   historyCoverage: boolean;
   historyMoves: boolean;
   historyEvents: boolean;

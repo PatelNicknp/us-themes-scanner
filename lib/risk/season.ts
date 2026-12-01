@@ -41,11 +41,13 @@ export function seasonality(points: Point[], asOf: string): SeasonReading | null
   const year = Number(asOf.slice(0, 4));
   const weekReturns: number[] = [];
   const monthReturns: number[] = [];
+  const seenWeek = new Set<number>();
   for (let i = 0; i + 5 < points.length; i++) {
     if (points[i].date > asOf) break;
-    if (weekOfYear(points[i].date) === week && points[i].value > 0) {
-      weekReturns.push(points[i + 5].value / points[i].value - 1);
-    }
+    const pointYear = Number(points[i].date.slice(0, 4));
+    if (weekOfYear(points[i].date) !== week || !(points[i].value > 0) || seenWeek.has(pointYear)) continue;
+    seenWeek.add(pointYear);
+    weekReturns.push(points[i + 5].value / points[i].value - 1);
   }
   let monthStart = 0;
   for (let i = 1; i < points.length; i++) {

@@ -11,28 +11,26 @@ import { seasonality } from "../lib/risk/season";
 import { sizeFor } from "../lib/risk/sizing";
 import { HEAT_CONFIG, themeHeatReading } from "../lib/risk/theme-heat";
 import { buildReadings } from "../lib/risk/track";
-import { whatIfShock } from "../lib/risk/desk";
+import { factorChip, scenarioEstimate, whatIfShock, FACTOR_COLUMNS } from "../lib/risk/desk";
+import { scenarioImpact } from "../lib/risk/math";
+import { weekSlot } from "../lib/risk/calendar";
 
 describe("wider theme groups", () => {
-  it("keeps liquid names that fit the theme and drops the rest", () => {
+  it("keeps true software names and drops share-class twins and ad platforms", () => {
     const rows = [
-      { symbol: "AAA", name: "Aaa Software Inc", industry: "Computer Software", price: 40, dollarVolume: 80_000_000 },
-      { symbol: "BBB", name: "Bbb Software Inc", industry: "Computer Software", price: 8, dollarVolume: 90_000_000 },
-      { symbol: "CCC", name: "Ccc Software Inc", industry: "Computer Software", price: 22, dollarVolume: 5_000_000 },
-      { symbol: "DDD", name: "Ddd Warrant", industry: "Computer Software", price: 30, dollarVolume: 50_000_000 },
-      { symbol: "EEE", name: "Eee Bank", industry: "Major Banks", price: 50, dollarVolume: 100_000_000 },
-      ...Array.from({ length: 16 }, (_, index) => ({
-        symbol: `S${index}`,
-        name: `Soft ${index} Inc`,
-        industry: "Computer Software",
-        price: 20,
-        dollarVolume: 30_000_000 + index,
-      })),
+      { symbol: "GOOGL", name: "Alphabet Class A", industry: "Internet", price: 170, dollarVolume: 5_000_000_000 },
+      { symbol: "GOOG", name: "Alphabet Class C", industry: "Internet", price: 171, dollarVolume: 2_000_000_000 },
+      { symbol: "META", name: "Meta", industry: "Computer Software", price: 500, dollarVolume: 8_000_000_000 },
+      { symbol: "MSFT", name: "Microsoft", industry: "Computer Software", price: 400, dollarVolume: 9_000_000_000 },
+      { symbol: "CRWD", name: "CrowdStrike", industry: "Computer Software", price: 300, dollarVolume: 2_000_000_000 },
+      { symbol: "APP", name: "AppLovin", industry: "Computer Software", price: 80, dollarVolume: 1_000_000_000 },
+      { symbol: "LLY", name: "Eli Lilly", industry: "Major Pharmaceuticals", price: 800, dollarVolume: 4_000_000_000 },
     ];
-    const picked = pickThemeLeaders("Software", rows, ["AAA"]);
-    expect(picked[0].symbol).toBe("AAA");
-    expect(picked).toHaveLength(15);
-    expect(picked.some((row) => row.symbol === "BBB" || row.symbol === "CCC" || row.symbol === "DDD" || row.symbol === "EEE")).toBe(false);
+    const software = pickThemeLeaders("Software", rows, ["META", "GOOGL"]);
+    expect(software.map((row) => row.symbol)).toEqual(expect.arrayContaining(["MSFT", "CRWD"]));
+    expect(software.map((row) => row.symbol)).not.toEqual(expect.arrayContaining(["META", "GOOG", "GOOGL", "APP"]));
+    const biotech = pickThemeLeaders("Biotech", rows, ["LLY"]);
+    expect(biotech.map((row) => row.symbol)).not.toContain("LLY");
   });
 });
 
@@ -68,6 +66,45 @@ describe("Fed odds", () => {
     });
     expect(shock.fed).toBeCloseTo(-0.19, 2);
   });
+
+  it("gives SPY a loss on the stressed example", () => {
+    const shock = whatIfShock({
+      oilNow: 83.75,
+      oilLevel: 95,
+      cpiSurprisePp: 0.3,
+      fedBps: 0,
+      expectedFedBps: 19,
+      y10Now: 4.93,
+      y10Level: 5.4,
+      gprExtraPoints: 30,
+      vixNow: 22,
+      vixLevel: 25,
+    });
+    expect(shock.rates).toBeGreaterThan(0);
+    const marketMove = scenarioImpact(
+      { rates: -0.024, vix: -0.0075, oil: 0.03, gpr: -0.0002, inflation: -0.001, fed: 0.002 },
+      shock,
+    ).impact;
+    const spy = scenarioEstimate({ market: 1 }, shock, marketMove, "index");
+    expect(spy.impact).toBeLessThan(0);
+  });
+});
+
+describe("factor signs", () => {
+  it("shows a down arrow when stocks fall as the VIX or credit stress rises", () => {
+    expect(FACTOR_COLUMNS.find((column) => column.key === "credit")?.label).toBe("Credit stress");
+    expect(factorChip("vix", -0.01)?.arrow).toBe("↓");
+    expect(factorChip("credit", -0.05)?.arrow).toBe("↓");
+    expect(factorChip("vix", 0.01)?.arrow).toBe("↑");
+  });
+});
+
+describe("calendar weeks", () => {
+  it("puts Dec 9 in next week when today is Monday Nov 30", () => {
+    expect(weekSlot("2026-12-03", "2026-11-30")).toBe("this");
+    expect(weekSlot("2026-12-09", "2026-11-30")).toBe("next");
+    expect(weekSlot("2026-12-10", "2026-11-30")).toBe("next");
+  });
 });
 
 describe("event calendar", () => {
@@ -79,13 +116,14 @@ describe("event calendar", () => {
 
 describe("trade size", () => {
   it("uses a full size when the weather is calm and steps down when health is weak", () => {
-    expect(sizeFor("Calm", "Healthy").word).toBe("Clear");
+    expect(sizeFor("Calm", "Healthy").word).toBe("Full");
     expect(sizeFor("Calm", "Healthy").fraction).toBe(1);
-    expect(sizeFor("Watch", "Mixed").fraction).toBe(0.5);
-    expect(sizeFor("Calm", "Weak").word).toBe("Watch");
-    expect(sizeFor("Stormy", "Weak").word).toBe("Storm");
-    expect(sizeFor("Stormy", "Healthy").fraction).toBe(0.25);
-    expect(sizeFor("Watch", null).line).toMatch(/not advice/i);
+    expect(sizeFor("Watch", "Mixed").word).toBe("Half");
+    expect(sizeFor("Calm", "Weak").word).toBe("Half");
+    expect(sizeFor("Watch", "Weak").word).toBe("Quarter");
+    expect(sizeFor("Stormy", "Weak").word).toBe("Sit out");
+    expect(sizeFor("Stormy", "Healthy").word).toBe("Quarter");
+    expect(sizeFor("Watch", "Weak").line).toMatch(/0\.25% of your account per trade/);
   });
 });
 

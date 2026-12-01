@@ -14,7 +14,7 @@ import { sectorRotation } from "./rotation";
 import { seasonality } from "./season";
 import { themeHeatReading } from "./theme-heat";
 import { loadMacro } from "./fetch";
-import { pickThemeLeaders } from "./leaders";
+import { BIOTECH_LEADERS, pickThemeLeaders, SOFTWARE_LEADERS } from "./leaders";
 import { loadCloseMap } from "./prices";
 import type { BasketInput, RiskReport } from "./types";
 
@@ -49,7 +49,8 @@ export async function refreshRisk(run: Run, now = new Date()): Promise<RiskRepor
   const leaders = themes.map((theme) => {
     const scanSymbols = theme.stocks.map((stock) => stock.symbol);
     const picked = pickThemeLeaders(theme.name, universe, scanSymbols);
-    const symbols = picked.length ? picked.map((row) => row.symbol) : scanSymbols;
+    const allow = theme.name === "Software" ? new Set<string>(SOFTWARE_LEADERS) : theme.name === "Biotech" ? new Set<string>(BIOTECH_LEADERS) : null;
+    const symbols = picked.length ? picked.map((row) => row.symbol) : scanSymbols.filter((symbol) => !allow || allow.has(symbol));
     return { theme: theme.name, id: theme.id, symbols };
   });
   const baskets: BasketInput[] = [
@@ -161,11 +162,11 @@ async function breadthFromCache(spy: number[]) {
   const names = await readdir(dir).catch(() => [] as string[]);
   const stocks: { closes: number[] }[] = [];
   for (const name of names) {
-    if (!name.endsWith(".json") || name.startsWith("risk-") || name.startsWith("hist-")) continue;
+    if (!name.startsWith("risk-") || !name.endsWith(".json")) continue;
     try {
       const saved = JSON.parse(await readFile(path.join(dir, name), "utf8")) as { bars?: { c?: number }[] };
       const closes = (saved.bars ?? []).map((bar) => bar.c).filter((value): value is number => typeof value === "number" && value > 0);
-      if (closes.length >= 50) stocks.push({ closes });
+      if (closes.length >= 260) stocks.push({ closes });
     } catch {
       // Skip a bad cache file.
     }

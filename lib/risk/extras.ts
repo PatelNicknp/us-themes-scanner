@@ -1,4 +1,4 @@
-import { writeFile } from "fs/promises";
+import { readFile, writeFile } from "fs/promises";
 import path from "path";
 import { getJson, getText } from "../http";
 import { dataDir } from "../storage";
@@ -48,14 +48,28 @@ export async function loadCalendar(start: string, symbols: string[]): Promise<{ 
   const gaps: string[] = [];
   const events: CalendarEvent[] = [];
   const [cpi, jobs, bea] = await Promise.all([page(BLS_CPI), page(BLS_JOBS), page(BEA)]);
-  if (!cpi) gaps.push("The BLS CPI calendar did not download.");
-  if (!jobs) gaps.push("The BLS jobs calendar did not download.");
+  let cpiRows = parseReleaseRows(cpi ?? "");
+  let jobsRows = parseReleaseRows(jobs ?? "");
+  if (!cpiRows.length || !jobsRows.length) {
+    try {
+      const saved = JSON.parse(await readFile(path.join(dataDir, "calendars", "bls-2026.json"), "utf8")) as {
+        cpi?: { period: string; date: string }[];
+        jobs?: { period: string; date: string }[];
+      };
+      if (!cpiRows.length) cpiRows = saved.cpi ?? [];
+      if (!jobsRows.length) jobsRows = saved.jobs ?? [];
+      gaps.push("The live BLS pages did not answer, so jobs and CPI use the saved 2026 BLS schedule.");
+    } catch {
+      if (!cpi) gaps.push("The BLS CPI calendar did not download.");
+      if (!jobs) gaps.push("The BLS jobs calendar did not download.");
+    }
+  }
   if (!bea) gaps.push("The BEA release schedule did not download.");
-  for (const row of parseReleaseRows(cpi ?? "")) {
+  for (const row of cpiRows) {
     if (!inWindow(row.date, start, end)) continue;
     events.push({ date: row.date, name: `CPI, ${row.period}`, kind: "cpi", source: "BLS CPI release schedule", typical: null });
   }
-  for (const row of parseReleaseRows(jobs ?? "")) {
+  for (const row of jobsRows) {
     if (!inWindow(row.date, start, end)) continue;
     events.push({ date: row.date, name: `Jobs report, ${row.period}`, kind: "jobs", source: "BLS employment situation schedule", typical: null });
   }

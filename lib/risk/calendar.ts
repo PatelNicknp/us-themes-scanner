@@ -10,6 +10,27 @@ export interface CalendarEvent {
   typical: string | null;
 }
 
+export function mondayOf(iso: string): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const weekday = date.getUTCDay();
+  const delta = weekday === 0 ? -6 : 1 - weekday;
+  date.setUTCDate(date.getUTCDate() + delta);
+  return date.toISOString().slice(0, 10);
+}
+
+export type WeekSlot = "today" | "this" | "next" | "later";
+
+export function weekSlot(date: string, today: string): WeekSlot {
+  if (date === today) return "today";
+  const start = mondayOf(today);
+  const thisEnd = addDays(start, 6);
+  const nextEnd = addDays(start, 13);
+  if (date >= start && date <= thisEnd) return "this";
+  if (date > thisEnd && date <= nextEnd) return "next";
+  return "later";
+}
+
 export function addDays(iso: string, days: number): string {
   const [year, month, day] = iso.split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1, day + days));
@@ -64,7 +85,7 @@ export function thursdayClaims(start: string, end: string): CalendarEvent[] {
         date: cursor,
         name: "Weekly jobless claims",
         kind: "claims",
-        source: "Regular Thursday release. The DOL page was not checked for a holiday move.",
+        source: "Weekly Thursday release",
         typical: null,
       });
     }

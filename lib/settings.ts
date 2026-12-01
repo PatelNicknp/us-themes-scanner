@@ -30,6 +30,8 @@ export const defaultSettings: Settings = {
   "feature.risk_brief": true,
   "feature.risk_regime": true,
   "feature.risk_season": true,
+  "feature.risk_theme_block": true,
+  "feature.risk_mood_block": true,
   historyCoverage: true,
   historyMoves: true,
   historyEvents: true,
@@ -63,6 +65,8 @@ export function anyRiskOn(settings: Settings): boolean {
     settings["feature.risk_brief"] ||
     settings["feature.risk_regime"] ||
     settings["feature.risk_season"] ||
+    settings["feature.risk_theme_block"] ||
+    settings["feature.risk_mood_block"] ||
     settings.historyCoverage ||
     settings.historyMoves ||
     settings.historyEvents ||
@@ -239,6 +243,18 @@ export const SWITCHES: { key: keyof Settings; group: string; title: string; body
     group: "Risk check",
     title: "How the weather did",
     body: "What SPY did after past Calm, Watch, and Stormy days.",
+  },
+  {
+    key: "feature.risk_theme_block",
+    group: "Risk check",
+    title: "Theme risk section",
+    body: "The closed section with factors, past shocks, what-if, bad days, and liquidity.",
+  },
+  {
+    key: "feature.risk_mood_block",
+    group: "Risk check",
+    title: "Market mood section",
+    body: "The closed section with flows, breadth, heat, volatility, and the record.",
   },
   {
     key: "feature.risk_rotation",

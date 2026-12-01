@@ -45,7 +45,7 @@ export function volatilityRegime(vix: Point[], vix3m: Point[]): RegimeReading | 
   if (backwardation || (rank != null && rank >= 0.9) || (average63 != null && latest > average63 * 1.35)) label = "Panic";
   else if (average63 != null && latest > average63 * 1.05) label = "Rising";
   else if (average63 != null && latest < average63 && (ratio == null || ratio < 1) && (rank == null || rank < 0.4)) label = "Calm";
-  const ratioBit = ratio == null ? "The 3-month VIX did not download." : ratio > 1 ? "Near-term fear is above the 3-month VIX, which is backwardation." : "The 3-month VIX is above the near VIX, which is the calmer shape.";
+  const ratioBit = ratio == null ? "The 3-month VIX did not download." : ratio > 1 ? "Near-term fear is higher than the 3-month VIX. That is panic." : "Traders expect calmer markets later than now, which is a normal sign.";
   return {
     label,
     vix: latest,

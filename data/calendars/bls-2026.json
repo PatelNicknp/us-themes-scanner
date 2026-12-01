@@ -1,0 +1,11 @@
+{
+  "note": "Dates read from the BLS 2026 release schedules at bls.gov/schedule/news_release. Used when the live pages do not answer.",
+  "cpi": [
+    { "period": "November 2026", "date": "2026-12-10" },
+    { "period": "December 2026", "date": "2027-01-13" }
+  ],
+  "jobs": [
+    { "period": "November 2026", "date": "2026-12-04" },
+    { "period": "December 2026", "date": "2027-01-08" }
+  ]
+}

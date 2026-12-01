@@ -51,7 +51,7 @@ export const WHATIF_EXAMPLE = {
   oilDollars: 95,
   cpiSurprisePp: 0.3,
   fedBps: 0,
-  tenYearPercent: 4.4,
+  tenYearPercent: 5.4,
   gprExtraPoints: 30,
   vixLevel: 25,
 };
@@ -77,7 +77,7 @@ export const FACTOR_COLUMNS: { key: FactorKey; label: string }[] = [
   { key: "oil", label: "Oil" },
   { key: "inflation", label: "Inflation" },
   { key: "dollar", label: "Dollar" },
-  { key: "credit", label: "Credit" },
+  { key: "credit", label: "Credit stress" },
   { key: "vix", label: "VIX" },
 ];
 

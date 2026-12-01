@@ -18,6 +18,7 @@ import {
   monthKey,
   monthlyReturns,
   ols,
+  simpleBeta,
   pearson,
   percentChangeOver,
   returnsToLevels,
@@ -498,13 +499,26 @@ export function buildRiskReport(input: RiskInput): RiskReport {
     if (!row.returns) continue;
     daily.set(row.basket.id, row.returns);
     levels.set(row.basket.id, returnsToLevels(row.returns));
-    const fit = fitBetas(mapRows(monthlyReturns(returnsToLevels(row.returns))), panel, factors);
+    const target = mapRows(monthlyReturns(returnsToLevels(row.returns)));
+    const fit = fitBetas(target, panel, factors);
+    const fitted = { ...(fit?.betas ?? {}) };
+    for (const key of ["vix", "credit"] as const) {
+      const factor = panel.get(key);
+      if (!factor) continue;
+      const months = [...target.keys()].filter((month) => factor.has(month)).sort().slice(-WINDOW);
+      if (months.length < MIN_MONTHS) continue;
+      const slope = simpleBeta(
+        months.map((month) => target.get(month) ?? 0),
+        months.map((month) => factor.get(month) ?? 0),
+      );
+      if (slope != null) fitted[key] = round4(slope);
+    }
     betas.push({
       id: row.basket.id,
       name: row.basket.name,
       kind: row.basket.kind,
       months: fit?.months ?? 0,
-      betas: fit?.betas ?? {},
+      betas: fitted,
     });
   }
 

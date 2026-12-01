@@ -223,6 +223,13 @@ export function daysToExit(
   return position / (participation * dollarVolume);
 }
 
+/** One-factor slope. A negative VIX beta means the group falls when the VIX jumps. */
+export function simpleBeta(y: number[], x: number[]): number | null {
+  if (y.length !== x.length || y.length < 8) return null;
+  const fit = ols(y, x.map((value) => [value]));
+  return fit ? fit.beta[0] : null;
+}
+
 export function scenarioImpact(
   betas: Partial<Record<FactorKey, number>>,
   shock: Shock,
