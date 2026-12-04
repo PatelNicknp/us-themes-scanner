@@ -1,21 +1,35 @@
 name: Morning scans
 
-# GitHub starts scheduled runs early, late, or not at all. Weekday ticks at
-# :05, :20, :35, and :50 cover each hour twice in UTC, once for Pacific
-# standard time and once for daylight time. Nothing is scheduled at :00.
-# A weekday start from 5:15 AM through 2:00 PM Pacific scans, unless this
-# Pacific hour already finished. The open check runs once, on a start from
-# 6:40 through 7:25 AM Pacific. Sunday writes a keepalive file so a quiet
-# stretch still touches the repo.
+# GitHub's own schedule starts late or not at all. The reliable start is an
+# outside timer calling this workflow with kind "scheduled". That path uses
+# the guard: a weekday start from 5:15 AM through 2:00 PM Pacific scans once
+# per hour, and the open check runs once from 6:40 through 7:25 AM Pacific.
+# The crons below are a backup only. Each Pacific hour is listed twice in
+# UTC, once for standard time and once for daylight time. Nothing is at :00.
+# Sunday writes a keepalive file so a quiet stretch still touches the repo.
 
 on:
   schedule:
-    # UTC hours 12 through 21. In daylight time that is 5:05 AM–2:50 PM Pacific.
-    # In standard time that is 4:05 AM–1:50 PM Pacific. The script keeps
-    # 5:15 AM through 2:00 PM Pacific and skips the rest.
-    - cron: "5,20,35,50 12-21 * * 1-5"
-    # Sunday, away from the top of the hour, so the schedule still has a run
-    # in a week when the weekday jobs were skipped.
+    # :20 past 5:20 AM through 1:20 PM Pacific.
+    # Standard time (UTC-8): 13:20 through 21:20 UTC.
+    # Daylight time (UTC-7): 12:20 through 20:20 UTC.
+    # The guard skips the slot that is outside 5:15 AM through 2:00 PM.
+    - cron: "20 12 * * 1-5"
+    - cron: "20 13 * * 1-5"
+    - cron: "20 14 * * 1-5"
+    - cron: "20 15 * * 1-5"
+    - cron: "20 16 * * 1-5"
+    - cron: "20 17 * * 1-5"
+    - cron: "20 18 * * 1-5"
+    - cron: "20 19 * * 1-5"
+    - cron: "20 20 * * 1-5"
+    - cron: "20 21 * * 1-5"
+    # 6:50 AM Pacific. That is inside the open-check window, and it is a
+    # second chance at the 6:00 hour when :20 was dropped.
+    # Daylight time is 13:50 UTC. Standard time is 14:50 UTC.
+    - cron: "50 13 * * 1-5"
+    - cron: "50 14 * * 1-5"
+    # Sunday, away from the top of the hour.
     - cron: "20 18 * * 0"
   workflow_dispatch:
     inputs:
@@ -25,6 +39,7 @@ on:
         options:
           - morning
           - open-check
+          - scheduled
         default: morning
 
 permissions:
@@ -46,14 +61,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # On a schedule, run both. Each script looks at the Pacific clock.
-      # A second start in the same hour does not scan again. The open check
-      # runs once per day inside its window.
+      # Schedule and kind "scheduled" both use the guard. A second start in
+      # the same hour does not scan again. The open check runs once per day
+      # inside its window. "morning" and "open-check" ignore the clock.
       - name: Morning scan
-        if: github.event_name != 'workflow_dispatch'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.kind == 'scheduled')
         run: npx tsx scripts/scan.ts --scheduled
       - name: After-open check
-        if: github.event_name != 'workflow_dispatch'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.kind == 'scheduled')
         run: npx tsx scripts/open-check.ts --scheduled
       - name: Manual morning scan
         if: github.event_name == 'workflow_dispatch' && inputs.kind == 'morning'
@@ -62,7 +77,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.kind == 'open-check'
         run: npx tsx scripts/open-check.ts
       - name: Keep the schedule from going quiet
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.kind == 'scheduled')
         run: npx tsx scripts/keepalive.ts
       - name: Save the results
         run: |
