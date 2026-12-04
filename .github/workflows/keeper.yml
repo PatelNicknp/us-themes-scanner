@@ -1,0 +1,36 @@
+name: Scan keeper
+
+# The scanner's own clock. One job stays alive: it sleeps until each weekday
+# Pacific slot (5:20 AM through 1:20 PM, plus 6:50 AM), and dispatches
+# morning-scan.yml with kind "scheduled" when that slot has not already run.
+# NYSE full closures are skipped. After about 5.5 hours it starts the next
+# keeper and exits. Switch: "keeper" in config.json, read live from main.
+# Off means this job stops and does not chain.
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  actions: write
+  contents: read
+
+# Only one keeper runs at a time. A second one waits.
+concurrency:
+  group: themes-scan-keeper
+  cancel-in-progress: false
+
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            config.json
+            keeper.py
+          sparse-checkout-cone-mode: false
+      - name: Sleep to each Pacific slot and dispatch a missed scan
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 -u keeper.py keeper

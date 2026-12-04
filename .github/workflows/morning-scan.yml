@@ -1,12 +1,11 @@
 name: Morning scans
 
-# GitHub's own schedule starts late or not at all. The reliable start is an
-# outside timer calling this workflow with kind "scheduled". That path uses
-# the guard: a weekday start from 5:15 AM through 2:00 PM Pacific scans once
-# per hour, and the open check runs once from 6:40 through 7:25 AM Pacific.
-# The crons below are a backup only. Each Pacific hour is listed twice in
-# UTC, once for standard time and once for daylight time. Nothing is at :00.
-# Sunday writes a keepalive file so a quiet stretch still touches the repo.
+# The keeper (keeper.yml) is the clock. It dispatches this workflow with kind
+# "scheduled". The guard is unchanged: a weekday start from 5:15 AM through
+# 2:00 PM Pacific scans once per hour, and the open check runs once from
+# 6:40 through 7:25 AM Pacific. The crons below are a backup only. Each
+# Pacific hour is listed twice in UTC, once for standard time and once for
+# daylight time. Nothing is at :00. Sunday writes a keepalive file.
 # Owner commit so GitHub keeps this schedule tied to PatelNicknp.
 
 on:
@@ -45,6 +44,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: themes-scanner
@@ -98,3 +98,8 @@ jobs:
         env:
           SITE_DEPLOY_TOKEN: ${{ secrets.SITE_DEPLOY_TOKEN }}
         run: bash scripts/publish-site.sh
+      - name: Start a keeper if none is live
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 keeper.py ensure-keeper

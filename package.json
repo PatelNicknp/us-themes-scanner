@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "node scripts/serve-export.mjs",
     "lint": "eslint",
-    "test": "vitest run",
+    "test": "vitest run && python3 tests/test_keeper.py",
     "scan": "tsx scripts/scan.ts",
     "risk": "tsx scripts/risk.ts",
     "history": "tsx scripts/history.ts",
