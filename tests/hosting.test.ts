@@ -71,6 +71,15 @@ describe("static hosting", () => {
     expect(morning).not.toContain("5,20,35,50");
     expect(morning).toContain("\n          - scheduled\n");
     expect(morning).toContain("inputs.kind == 'scheduled'");
+    expect(morning).toContain("python3 keeper.py ensure-keeper");
+    expect(morning).toContain("actions: write");
+    expect(read("config.json")).toContain('"keeper": true');
+    expect(read("config.json")).toContain('"watchdog": true');
+    expect(read(".github/workflows/keeper.yml")).toContain("themes-scan-keeper");
+    expect(read(".github/workflows/keeper.yml")).toContain("python3 -u keeper.py keeper");
+    expect(read(".github/workflows/watchdog.yml")).toContain('"7,37 * * * *"');
+    expect(read(".github/workflows/watchdog.yml")).toContain('"22,52 * * * *"');
+    expect(read(".github/workflows/watchdog.yml")).toContain("python3 -u keeper.py watchdog");
     expect(morning).toContain("scripts/keepalive.ts");
     expect(morning).toContain("workflow_dispatch");
     expect(morning).toContain("scripts/scan.ts --scheduled");

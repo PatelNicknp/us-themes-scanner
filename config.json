@@ -1,0 +1,5 @@
+{
+  "_note": "On/off switches for the scan clock. The keeper and the watchdog read this file from main each time they wake. true is on. false turns that one job off and leaves the other alone. The switches on the settings page only change what the page shows, so these two live here.",
+  "keeper": true,
+  "watchdog": true
+}

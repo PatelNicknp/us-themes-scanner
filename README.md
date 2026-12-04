@@ -10,15 +10,13 @@ It uses free public prices only. There is no API key, no TradingView, and no ale
 
 ## The weekday clock
 
-GitHub's own timer is only a backup. It has started late, skipped hours, and on Friday December 4 it queued no scheduled runs at all. The run that should be on time is an outside timer calling this workflow with kind `scheduled`.
+A keeper job is the clock. It stays running, sleeps until each weekday slot in Pacific time, and starts the scan if that slot has not already run. Pacific daylight saving is part of the clock. The slots are :20 past the hour from 5:20 AM through 1:20 PM, plus 6:50 AM so the open check does not depend on the 7:20 start. Full NYSE closures are skipped. Early closes still scan. After about five and a half hours the keeper starts a fresh one and exits.
 
-The guard is the same either way. A weekday start from 5:15 AM through 2:00 PM Pacific scans once per hour. The open check runs once, on a start from 6:40 through 7:25 AM Pacific, a little after the 6:30 AM open.
+The guard is the same either way. A weekday start from 5:15 AM through 2:00 PM Pacific scans once per hour. The open check runs once, on a start from 6:40 through 7:25 AM Pacific, a little after the 6:30 AM open. A manual run from the Actions tab still uses `morning` or `open-check`, and those ignore the clock.
 
-The outside timer should fire at :20 past the hour, from 5:20 AM through 1:20 PM Pacific, on weekdays, and again at 6:50 AM Pacific so the open check does not depend on the 7:20 start. Kind must be `scheduled`. A manual run from the Actions tab still uses `morning` or `open-check`, and those ignore the clock.
+GitHub's own timer is only a backup. The list in `.github/workflows/morning-scan.yml` is one simple UTC time per hour, twice, for standard time and daylight time. Nothing is scheduled at the top of the hour. A Sunday backup run updates a small keepalive file. A watchdog wakes four times an hour and starts a keeper when none is running. Each scan does that too.
 
-The backup list in `.github/workflows/morning-scan.yml` is one simple UTC time per hour, twice, for standard time and daylight time. Nothing is scheduled at the top of the hour. A Sunday backup run updates a small keepalive file so a quiet stretch still touches the repo.
-
-That job saves the new numbers in this private repo, builds the page, and publishes it. A second job, `.github/workflows/deploy-site.yml`, publishes the page again whenever the code on `main` changes. It does not run a scan.
+That job saves the new numbers in this repo, builds the page, and publishes it. A second job, `.github/workflows/deploy-site.yml`, publishes the page again whenever the code on `main` changes. It does not run a scan.
 
 The published files live in the public repo [PatelNicknp/us-themes-scanner-site](https://github.com/PatelNicknp/us-themes-scanner-site). That repo is only the built page. The code stays here. GitHub Pages serves that repo from `main`, at the root of the site.
 
@@ -105,6 +103,11 @@ Risk check, on its own page:
 - Macro dashboard
 
 Turning one off only changes what you see. The saved scan still has the full result.
+
+The clock has two more switches, in `config.json` on main. The jobs read that file, so these are not the switches on the settings page.
+
+- `keeper` runs the self-timer. Off means it stops and does not start the next one.
+- `watchdog` restarts a keeper when none is running. Off leaves a live keeper alone.
 
 ## Risk check
 

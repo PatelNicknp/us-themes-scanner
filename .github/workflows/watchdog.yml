@@ -1,0 +1,41 @@
+name: Schedule watchdog
+
+# Wakes four times an hour and starts a keeper when none is queued or running.
+# The keeper owns the scan slots. This job only restarts a dead chain.
+# Switch: "watchdog" in config.json, read live from main.
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+    - cron: "22,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only report, do not start a keeper
+        type: boolean
+        default: false
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: themes-scan-watchdog
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            config.json
+            keeper.py
+          sparse-checkout-cone-mode: false
+      - name: Start a keeper if none is live
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: python3 -u keeper.py watchdog
