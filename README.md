@@ -10,11 +10,13 @@ It uses free public prices only. There is no API key, no TradingView, and no ale
 
 ## The weekday clock
 
-GitHub Actions often starts a job later than the clock it was given. On weekdays the scanner accepts any start from 5:15 AM through 2:00 PM Pacific, and it scans once per hour in that stretch. That covers the hours from 5:30 AM through 1:30 PM even when GitHub is early or late.
+GitHub's own timer is only a backup. It has started late, skipped hours, and on Friday December 4 it queued no scheduled runs at all. The run that should be on time is an outside timer calling this workflow with kind `scheduled`.
 
-The open check runs once a day, on a start between 6:40 and 7:25 AM Pacific, a little after the 6:30 AM open.
+The guard is the same either way. A weekday start from 5:15 AM through 2:00 PM Pacific scans once per hour. The open check runs once, on a start from 6:40 through 7:25 AM Pacific, a little after the 6:30 AM open.
 
-The clock in GitHub is UTC. The same ticks are listed for both standard time and daylight time, at 5, 20, 35, and 50 minutes past the hour, so a dropped tick still leaves another one in the hour. Nothing is scheduled at the top of the hour. A Sunday run updates a small keepalive file so a quiet stretch does not leave the schedule unused.
+The outside timer should fire at :20 past the hour, from 5:20 AM through 1:20 PM Pacific, on weekdays, and again at 6:50 AM Pacific so the open check does not depend on the 7:20 start. Kind must be `scheduled`. A manual run from the Actions tab still uses `morning` or `open-check`, and those ignore the clock.
+
+The backup list in `.github/workflows/morning-scan.yml` is one simple UTC time per hour, twice, for standard time and daylight time. Nothing is scheduled at the top of the hour. A Sunday backup run updates a small keepalive file so a quiet stretch still touches the repo.
 
 That job saves the new numbers in this private repo, builds the page, and publishes it. A second job, `.github/workflows/deploy-site.yml`, publishes the page again whenever the code on `main` changes. It does not run a scan.
 
