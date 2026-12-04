@@ -39,3 +39,4 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: python3 -u keeper.py watchdog
+# Owner commit 2026-12-04 so GitHub ties this workflow to PatelNicknp.
