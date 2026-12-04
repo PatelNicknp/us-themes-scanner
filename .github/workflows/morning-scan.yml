@@ -7,6 +7,7 @@ name: Morning scans
 # The crons below are a backup only. Each Pacific hour is listed twice in
 # UTC, once for standard time and once for daylight time. Nothing is at :00.
 # Sunday writes a keepalive file so a quiet stretch still touches the repo.
+# Owner commit so GitHub keeps this schedule tied to PatelNicknp.
 
 on:
   schedule:
