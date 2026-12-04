@@ -1,7 +1,7 @@
 import type { OpenCheck, OpenCheckRow } from "./types";
 import { mapPool } from "./http";
 import { classifyOpen } from "./open-status";
-import { etDateKey, formatPacific, getUsSession, pacificDateKey, shouldRunScheduled } from "./schedule";
+import { etDateKey, formatPacific, getUsSession, pacificDateKey, shouldAcceptOpenCheck } from "./schedule";
 import { readLatest, readStatus, writeLatest, writeStatus } from "./storage";
 import { toYahooSymbol } from "./universe";
 import { fetchDaily } from "./yahoo";
@@ -13,10 +13,10 @@ function failMessage(error: unknown): string {
 
 export async function runOpenCheck(options: JobOptions = {}): Promise<JobResult> {
   const now = options.now ?? new Date();
-  if (options.scheduled && !shouldRunScheduled("open-check", now)) {
+  if (options.scheduled && !shouldAcceptOpenCheck(now)) {
     return {
       skipped: true,
-      summary: "Outside the 6:45 AM Pacific window, so the scheduled open check did nothing.",
+      summary: "Outside 6:40 to 7:25 AM Pacific, so the scheduled open check did nothing.",
     };
   }
 

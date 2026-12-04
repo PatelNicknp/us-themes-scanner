@@ -99,6 +99,38 @@ export function shouldRunHourlyScan(date: Date): boolean {
   return p.minute >= 20 && p.minute <= 40;
 }
 
+function pacificMinutes(date: Date): number | null {
+  const p = pacificParts(date);
+  if (p.weekday === "Sat" || p.weekday === "Sun") return null;
+  return p.hour * 60 + p.minute;
+}
+
+/**
+ * GitHub often starts a scheduled run long after its clock time.
+ * Any weekday start from 5:15 AM through 2:00 PM Pacific may scan.
+ * The caller skips a second scan in the same Pacific hour.
+ */
+export function shouldAcceptScheduledScan(date: Date): boolean {
+  const mins = pacificMinutes(date);
+  if (mins == null) return false;
+  return mins >= 5 * 60 + 15 && mins <= 14 * 60;
+}
+
+/** The open check can ride any tick from 6:40 AM through 7:25 AM Pacific. */
+export function shouldAcceptOpenCheck(date: Date): boolean {
+  const mins = pacificMinutes(date);
+  if (mins == null) return false;
+  return mins >= 6 * 60 + 40 && mins <= 7 * 60 + 25;
+}
+
+/** True when a finished scan already covers this Pacific hour. Example data does not count. */
+export function scanHourAlreadyDone(lastRanAt: string | undefined, now: Date, example = false): boolean {
+  if (!lastRanAt || example) return false;
+  const then = new Date(lastRanAt);
+  if (Number.isNaN(then.getTime())) return false;
+  return pacificHourKey(then) === pacificHourKey(now);
+}
+
 export type ScheduledKind = "morning" | "open-check";
 
 /**
