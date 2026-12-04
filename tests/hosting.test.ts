@@ -58,9 +58,9 @@ describe("static hosting", () => {
   it("schedules both Pacific clocks and publishes from each workflow", () => {
     const morning = read(".github/workflows/morning-scan.yml");
     const deploy = read(".github/workflows/deploy-site.yml");
-    for (const cron of ['"30 12 * * 1-5"', '"30 13 * * 1-5"', '"45 13 * * 1-5"', '"45 14 * * 1-5"']) {
-      expect(morning).toContain(cron);
-    }
+    expect(morning).toContain('"5,20,35,50 12-21 * * 1-5"');
+    expect(morning).toContain('"20 18 * * 0"');
+    expect(morning).toContain("scripts/keepalive.ts");
     expect(morning).toContain("workflow_dispatch");
     expect(morning).toContain("scripts/scan.ts --scheduled");
     expect(morning).toContain("scripts/open-check.ts --scheduled");

@@ -14,8 +14,8 @@ import {
   formatPacific,
   getUsSession,
   pacificDateKey,
-  pacificHourKey,
-  shouldRunHourlyScan,
+  scanHourAlreadyDone,
+  shouldAcceptScheduledScan,
 } from "./schedule";
 import { pickHistoryBaseline } from "./schedule";
 import { refreshHistory } from "./history/run";
@@ -91,20 +91,15 @@ async function loadBars(symbol: string, asset: "stocks" | "etf", now: Date): Pro
 
 export async function runMorningScan(options: JobOptions = {}): Promise<JobResult> {
   const now = options.now ?? new Date();
-  if (options.scheduled && !shouldRunHourlyScan(now)) {
+  if (options.scheduled && !shouldAcceptScheduledScan(now)) {
     return {
       skipped: true,
-      summary: "Outside the hourly Pacific window, so this scheduled scan did nothing.",
+      summary: "Outside 5:15 AM to 2:00 PM Pacific, so this scheduled scan did nothing.",
     };
   }
 
   const existing = await readLatest();
-  if (
-    options.scheduled &&
-    existing &&
-    !existing.example &&
-    pacificHourKey(new Date(existing.ranAt)) === pacificHourKey(now)
-  ) {
+  if (options.scheduled && existing && scanHourAlreadyDone(existing.ranAt, now, existing.example)) {
     return { skipped: true, summary: "This hour's scan already ran." };
   }
 

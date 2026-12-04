@@ -1,32 +1,22 @@
 name: Morning scans
 
-# Weekday clocks. Pacific time moves an hour with daylight saving, and cron is
-# UTC, so each Pacific half hour is listed at both UTC hours. The scan script
-# keeps 5:30 AM through 1:30 PM Pacific and skips the other hour. A second
-# start in the same Pacific hour does not scan again.
-# The open check stays at 6:45 AM Pacific, after the 6:30 AM open. That tick
-# does not run another scan.
-# After a scan or the open check, the static page is published.
+# GitHub starts scheduled runs early, late, or not at all. Weekday ticks at
+# :05, :20, :35, and :50 cover each hour twice in UTC, once for Pacific
+# standard time and once for daylight time. Nothing is scheduled at :00.
+# A weekday start from 5:15 AM through 2:00 PM Pacific scans, unless this
+# Pacific hour already finished. The open check runs once, on a start from
+# 6:40 through 7:25 AM Pacific. Sunday writes a keepalive file so a quiet
+# stretch still touches the repo.
 
 on:
   schedule:
-    # 5:30 AM through 1:30 PM Pacific.
-    # Standard time (UTC-8): 13:30 through 21:30 UTC.
-    # Daylight time (UTC-7): 12:30 through 20:30 UTC.
-    - cron: "30 12 * * 1-5"
-    - cron: "30 13 * * 1-5"
-    - cron: "30 14 * * 1-5"
-    - cron: "30 15 * * 1-5"
-    - cron: "30 16 * * 1-5"
-    - cron: "30 17 * * 1-5"
-    - cron: "30 18 * * 1-5"
-    - cron: "30 19 * * 1-5"
-    - cron: "30 20 * * 1-5"
-    - cron: "30 21 * * 1-5"
-    # 6:45 AM Pacific open check.
-    # Daylight time is 13:45 UTC. Standard time is 14:45 UTC.
-    - cron: "45 13 * * 1-5"
-    - cron: "45 14 * * 1-5"
+    # UTC hours 12 through 21. In daylight time that is 5:05 AM–2:50 PM Pacific.
+    # In standard time that is 4:05 AM–1:50 PM Pacific. The script keeps
+    # 5:15 AM through 2:00 PM Pacific and skips the rest.
+    - cron: "5,20,35,50 12-21 * * 1-5"
+    # Sunday, away from the top of the hour, so the schedule still has a run
+    # in a week when the weekday jobs were skipped.
+    - cron: "20 18 * * 0"
   workflow_dispatch:
     inputs:
       kind:
@@ -56,8 +46,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # On a schedule, run both. Each script looks at the Pacific clock and
-      # leaves the other one alone, including across daylight saving.
+      # On a schedule, run both. Each script looks at the Pacific clock.
+      # A second start in the same hour does not scan again. The open check
+      # runs once per day inside its window.
       - name: Morning scan
         if: github.event_name != 'workflow_dispatch'
         run: npx tsx scripts/scan.ts --scheduled
@@ -70,6 +61,9 @@ jobs:
       - name: Manual open check
         if: github.event_name == 'workflow_dispatch' && inputs.kind == 'open-check'
         run: npx tsx scripts/open-check.ts
+      - name: Keep the schedule from going quiet
+        if: github.event_name == 'schedule'
+        run: npx tsx scripts/keepalive.ts
       - name: Save the results
         run: |
           git config user.name "Themes Scanner"
