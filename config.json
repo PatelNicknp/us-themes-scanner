@@ -1,5 +1,8 @@
 {
-  "_note": "On/off switches for the scan clock. The keeper and the watchdog read this file from main each time they wake. true is on. false turns that one job off and leaves the other alone. The switches on the settings page only change what the page shows, so these two live here.",
+  "_note": "On/off switches. true is on. false turns that one thing off and leaves the others alone. A missing switch stays on. keeper runs the scan clock. watchdog restarts a keeper when none is running. The keeper and the watchdog read this file from main each time they wake. themeStrength ranks each theme by the middle stock's move over 1 week and 1 month. avwapPullbacks lists leaders that have pulled back to the anchored VWAP and can send a phone alert. ntfyTopic is the ntfy.sh topic for those alerts. Leave it empty to keep the list on the page and send nothing. The switches on the settings page only change what the page shows.",
   "keeper": true,
-  "watchdog": true
+  "watchdog": true,
+  "themeStrength": true,
+  "avwapPullbacks": true,
+  "ntfyTopic": ""
 }

@@ -92,6 +92,31 @@ export interface OpenCheck {
   rows: OpenCheckRow[];
 }
 
+/** A one-month leader pulled back onto the anchored VWAP. */
+export interface AvwapHit {
+  symbol: string;
+  name: string;
+  theme: string;
+  price: number;
+  avwap: number;
+  /** (price - avwap) / avwap. Positive means the close is above the AVWAP. */
+  distancePct: number;
+  /** Trading days since the swing high. */
+  days: number;
+}
+
+/** Symbols already sent to the phone on one Pacific date. */
+export interface AvwapSentFile {
+  date: string;
+  symbols: string[];
+}
+
+/** config.json switches for the two page features. Missing stays on. */
+export interface FeatureFlags {
+  themeStrength: boolean;
+  avwapPullbacks: boolean;
+}
+
 export interface PriorMember {
   symbol: string;
   theme: string;
@@ -118,6 +143,11 @@ export interface Run {
   trendSource: "history" | "reconstructed";
   openCheck: OpenCheck | null;
   warnings: string[];
+  /**
+   * Leaders at the anchored VWAP. Null when that switch is off.
+   * Missing on scans saved before the feature existed.
+   */
+  avwapPullbacks?: AvwapHit[] | null;
 }
 
 export interface Settings {

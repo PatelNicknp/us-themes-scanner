@@ -3,7 +3,7 @@ import path from "path";
 import type { HistoryReport } from "./history/types";
 import type { NewsReport } from "./news/types";
 import type { RiskReport } from "./risk/types";
-import type { HistoryFile, Run, StatusFile } from "./types";
+import type { AvwapSentFile, HistoryFile, Run, StatusFile } from "./types";
 
 export const dataDir = path.join(process.cwd(), "data");
 export const historyDir = path.join(dataDir, "history");
@@ -12,6 +12,7 @@ export const riskPath = path.join(dataDir, "risk.json");
 export const marketHistoryPath = path.join(dataDir, "market-history.json");
 export const newsPath = path.join(dataDir, "news.json");
 export const statusPath = path.join(dataDir, "status.json");
+export const avwapSentPath = path.join(dataDir, "avwap-sent.json");
 
 async function writeJson(file: string, data: unknown) {
   await mkdir(path.dirname(file), { recursive: true });
@@ -87,6 +88,23 @@ export async function readNews(): Promise<NewsReport | null> {
 
 export async function writeNews(report: NewsReport) {
   await writeJson(newsPath, report);
+}
+
+export async function readAvwapSent(): Promise<AvwapSentFile | null> {
+  try {
+    const file = JSON.parse(await readFile(avwapSentPath, "utf8")) as AvwapSentFile;
+    if (!file || typeof file.date !== "string" || !Array.isArray(file.symbols)) return null;
+    return {
+      date: file.date,
+      symbols: file.symbols.filter((symbol) => typeof symbol === "string"),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function writeAvwapSent(file: AvwapSentFile) {
+  await writeJson(avwapSentPath, { date: file.date, symbols: file.symbols });
 }
 
 export async function writeHistory(file: HistoryFile) {

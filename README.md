@@ -6,7 +6,7 @@ This is research only. It is not advice, and it is not a signal to buy or sell.
 
 The page is public at https://patelnicknp.github.io/us-themes-scanner-site/
 
-It uses free public prices only. There is no API key, no TradingView, and no alerts.
+It uses free public prices only. There is no API key and no TradingView. Phone alerts stay quiet until a topic is set in `config.json`.
 
 ## The weekday clock
 
@@ -104,10 +104,13 @@ Risk check, on its own page:
 
 Turning one off only changes what you see. The saved scan still has the full result.
 
-The clock has two more switches, in `config.json` on main. The jobs read that file, so these are not the switches on the settings page.
+The clock and the two new lists have switches in `config.json` on main. These are not the switches on the settings page. `true` is on. `false` turns that one thing off and leaves the others alone. A missing switch stays on.
 
-- `keeper` runs the self-timer. Off means it stops and does not start the next one.
-- `watchdog` restarts a keeper when none is running. Off leaves a live keeper alone.
+- `keeper` runs the self-timer. Off means it stops and does not start the next one. The keeper reads this from main each time it wakes.
+- `watchdog` restarts a keeper when none is running. Off leaves a live keeper alone. It reads this from main each time it wakes.
+- `themeStrength` shows the theme strength table. Off hides it.
+- `avwapPullbacks` fills the AVWAP pullback list and can send a phone alert. Off does neither.
+- `ntfyTopic` is the ntfy.sh topic for those alerts. Leave it as `""` and the list still shows, but nothing is sent.
 
 ## Risk check
 
@@ -125,7 +128,28 @@ The same Risk check page has a market-history section. It uses free data only: S
 
 Market news is the last block on the same page. It reads free US headlines from the last 48 hours, tags the cause with keywords, and lines each one up with the past-reaction stats. `npm run news` rebuilds it. The switch is Market news (`riskNews`, feature.risk_news).
 
-A pullback badge means the stock peaked 3 to 7 sessions ago and is back near its 9 EMA, its 21 EMA, or the average price since that peak. Extended means it is still at the highs, well above those averages.
+A pullback badge means the stock peaked 3 to 7 sessions ago and is back near its 9 EMA, its 21 EMA, or the average price since that peak. Extended means it is still at the highs, well above those averages. That badge is separate from the AVWAP list below.
+
+## Theme strength
+
+Each theme on the page is ranked by the middle stock's percent change. One week is 5 trading days. One month is 21 trading days, the same window as the leader scan. Strongest week first. Heating up means that week beat a typical week of the month by at least 1 percentage point. A typical week is the month's move times 5/21. Cooling off means the week lagged by at least that much. Otherwise it is steady. The middle stock is the median, so one huge winner does not decide the rank. With two stocks, that median is the same as the average.
+
+## Pullbacks to AVWAP
+
+This list is only stocks the scanner already flagged as one-month leaders. It does not use the 9 or 21 EMA.
+
+A swing high is the most recent daily high, inside the last 20 sessions, that is strictly higher than the two days before it and the two days after it. The pullback has to be 3, 4, 5, 6, or 7 trading days after that high. If the most recent swing high is outside that window, there is no alert. An older high is not used instead. The close also has to be at least 1% below that high, and not more than 18% below it.
+
+The anchored VWAP starts on the swing-high day and runs through the latest bar. Each day uses the typical price, (high + low + close) / 3, weighted by volume. The close has to finish within 1% of that level. A wick that tags the line and closes back inside the 1% band counts. A close that finishes outside the band does not, even if the low touched the line. The page shows the AVWAP and the distance from the close.
+
+New names can send a free phone notification through [ntfy.sh](https://ntfy.sh). No account. Put a hard-to-guess topic name in `ntfyTopic`. Anyone who knows the name can see the alerts, so do not use a short or obvious word. The same stock is not sent twice on the same Pacific day. The next day it can send again if the stock is still on the list.
+
+On an iPhone:
+
+1. Install the free ntfy app (the one from ntfy.sh) from the App Store.
+2. Open it, tap +, and subscribe to a topic. Leave the server as ntfy.sh.
+3. Type the same topic name you put in `ntfyTopic`, and allow notifications.
+4. Leave `avwapPullbacks` set to `true`. The next morning scan sends a push when a leader newly hits the list.
 
 ## If a run fails
 
