@@ -3,13 +3,15 @@
 import { present, scansOffNote } from "@/lib/present";
 import type { NewsReport } from "@/lib/news/types";
 import type { RiskReport } from "@/lib/risk/types";
-import type { Run, Settings, StatusFile } from "@/lib/types";
+import type { FeatureFlags, Run, Settings, StatusFile } from "@/lib/types";
 import { Footer, Header, PageNav, StaleBanner } from "./chrome";
 import { RiskSummaryCard } from "./risk-desk";
 import { MorningBrief } from "./risk-upgrades";
+import { AvwapPanel } from "./avwap-panel";
 import { HealthStrip } from "./health-strip";
 import { OpenPanel } from "./open-panel";
 import { ThemeList } from "./theme-list";
+import { ThemeStrengthTable } from "./theme-strength";
 import { useSettings } from "./use-settings";
 import { Watchlist } from "./watchlist";
 
@@ -19,12 +21,14 @@ export function HomeScreen({
   status,
   risk,
   news = null,
+  features,
 }: {
   run: Run;
   initialSettings: Settings;
   status: StatusFile | null;
   risk: RiskReport | null;
   news?: NewsReport | null;
+  features: FeatureFlags;
 }) {
   const { settings } = useSettings(initialSettings);
   const view = present(run, settings);
@@ -65,6 +69,9 @@ export function HomeScreen({
           <div className="card empty">All three scans are turned off. Turn one on in Settings.</div>
         )}
       </section>
+
+      {features.themeStrength ? <ThemeStrengthTable themes={view.themes} /> : null}
+      {features.avwapPullbacks ? <AvwapPanel hits={run.avwapPullbacks} example={run.example} /> : null}
 
       {settings.openCheck ? <OpenPanel check={run.openCheck} /> : null}
 

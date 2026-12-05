@@ -139,5 +139,25 @@ export function exampleRun(): Run {
       ],
     },
     warnings: [],
+    avwapPullbacks: [
+      {
+        symbol: "TSM",
+        name: "TSMC",
+        theme: "AI chips",
+        price: 198.15,
+        avwap: 197.4,
+        distancePct: 198.15 / 197.4 - 1,
+        days: 4,
+      },
+      {
+        symbol: "LMT",
+        name: "Lockheed Martin",
+        theme: "Defense",
+        price: 512.8,
+        avwap: 515.1,
+        distancePct: 512.8 / 515.1 - 1,
+        days: 5,
+      },
+    ],
   };
 }

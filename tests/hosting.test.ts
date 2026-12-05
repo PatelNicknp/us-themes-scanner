@@ -75,6 +75,9 @@ describe("static hosting", () => {
     expect(morning).toContain("actions: write");
     expect(read("config.json")).toContain('"keeper": true');
     expect(read("config.json")).toContain('"watchdog": true');
+    expect(read("config.json")).toContain('"themeStrength": true');
+    expect(read("config.json")).toContain('"avwapPullbacks": true');
+    expect(read("config.json")).toContain('"ntfyTopic": ""');
     expect(read(".github/workflows/keeper.yml")).toContain("themes-scan-keeper");
     expect(read(".github/workflows/keeper.yml")).toContain("python3 -u keeper.py keeper");
     expect(read(".github/workflows/watchdog.yml")).toContain('"7,37 * * * *"');

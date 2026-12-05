@@ -7,6 +7,8 @@ import { readCachedBars, writeCachedBars } from "./bar-cache";
 import { fetchNasdaqUniverse } from "./nasdaq";
 import { fetchNasdaqChart } from "./nasdaq-chart";
 import { shortName, themeFor, themeSymbols } from "./names";
+import { applyAvwapFeature } from "./avwap-notify";
+import { readScannerConfig } from "./config";
 import { analyzePullback } from "./pullback";
 import { reconstructPrior } from "./reconstruct";
 import {
@@ -21,7 +23,7 @@ import { pickHistoryBaseline } from "./schedule";
 import { refreshHistory } from "./history/run";
 import { refreshNews } from "./news/run";
 import { refreshRisk } from "./risk/run";
-import { readHistory, readLatest, readStatus, writeHistory, writeLatest, writeStatus } from "./storage";
+import { readAvwapSent, readHistory, readLatest, readStatus, writeAvwapSent, writeHistory, writeLatest, writeStatus } from "./storage";
 import { fetchPremarket, indexFromBars } from "./yahoo";
 import { isCommonStock, selectCandidates, type UniverseRow } from "./universe";
 
@@ -339,6 +341,24 @@ async function buildRun(now: Date): Promise<Run> {
     liquidCount: wide.count,
   };
 
+  const barsBySymbol = new Map<string, Bar[]>();
+  for (const item of prepared) barsBySymbol.set(item.row.symbol, item.displayBars);
+  let avwapPullbacks: Run["avwapPullbacks"] = null;
+  try {
+    const avwap = await applyAvwapFeature({
+      cfg: readScannerConfig(),
+      stocks,
+      barsFor: (symbol) => barsBySymbol.get(symbol),
+      date: pacificDateKey(now),
+      readSent: readAvwapSent,
+      writeSent: writeAvwapSent,
+    });
+    avwapPullbacks = avwap.hits;
+    warnings.push(...avwap.warnings);
+  } catch (error) {
+    warnings.push(`AVWAP pullbacks did not finish: ${failMessage(error)}`);
+  }
+
   const sample = prepared[0]?.completed.at(-1);
   const sessionDate = sample ? etDateKey(sample.t * 1000) : etDateKey(now.getTime());
   const ranAt = now.toISOString();
@@ -364,5 +384,6 @@ async function buildRun(now: Date): Promise<Run> {
     trendSource,
     openCheck: null,
     warnings,
+    avwapPullbacks,
   };
 }
